@@ -1,0 +1,392 @@
+package id.cybercase.infra;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import database.JDBC;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import id.cybercase.domain.EvaluationResult;
+import id.cybercase.domain.Finding;
+import id.cybercase.domain.Investigator;
+import id.cybercase.domain.Verdict;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+public final class MariaDBCaseRepository implements CaseRepository {
+  private final ThreadLocal<Connection> currentTransaction = new ThreadLocal<>();
+
+  public void seedCases() {
+    transaction(() -> {
+      for (JsonNode content : Json.read(resource("/database/seed.json"))) {
+        update(
+            "INSERT INTO cases(id,sort_order,content_json) VALUES(?,?,?)"
+                + " ON DUPLICATE KEY UPDATE id=id",
+            content.path("id").asText(),
+            content.path("order").asInt(),
+            content.toString());
+      }
+      return null;
+    });
+  }
+
+  @Override
+  public List<String> listCaseContents() {
+    return query("SELECT content_json FROM cases ORDER BY sort_order", row -> row.getString(1));
+  }
+
+  @Override
+  public Optional<String> findCaseContent(String caseId) {
+    return query("SELECT content_json FROM cases WHERE id=?", row -> row.getString(1), caseId)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  public void saveCaseContent(String caseId, int order, String json) {
+    JsonNode content = Json.read(json);
+    if (caseId == null
+        || caseId.isBlank()
+        || order < 1
+        || content == null
+        || !content.isObject()
+        || !caseId.equals(content.path("id").asText())
+        || order != content.path("order").asInt()) {
+      throw new IllegalArgumentException("Data kasus tidak valid.");
+    }
+    transaction(() -> {
+      if (findCaseContent(caseId).isPresent()) {
+        update("UPDATE cases SET sort_order=?,content_json=? WHERE id=?", order, json, caseId);
+      } else {
+        update("INSERT INTO cases(id,sort_order,content_json) VALUES(?,?,?)", caseId, order, json);
+      }
+      return null;
+    });
+  }
+
+  @Override
+  public boolean deleteCaseContent(String caseId) {
+    return update("DELETE FROM cases WHERE id=?", caseId) > 0;
+  }
+
+  @Override
+  public Optional<Credentials> findCredentials(String username) {
+    return query(
+            "SELECT id,username,display_name,password_hash FROM users WHERE username=?",
+            row -> new Credentials(readInvestigator(row), row.getString("password_hash")),
+            username)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  public Investigator createInvestigator(
+      String username, String displayName, String passwordHash) {
+    return withConnection(connection -> {
+      String sql = "INSERT INTO users(username,display_name,password_hash) VALUES(?,?,?)";
+      try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        statement.setString(1, username);
+        statement.setString(2, displayName);
+        statement.setString(3, passwordHash);
+        statement.executeUpdate();
+        try (ResultSet keys = statement.getGeneratedKeys()) {
+          if (!keys.next()) throw new SQLException("ID investigator tidak tersedia.");
+          return new Investigator(keys.getLong(1), username, displayName);
+        }
+      }
+    });
+  }
+
+  @Override
+  public void deleteExpiredSessions(long now) {
+    update("DELETE FROM sessions WHERE expires_at<?", now);
+  }
+
+  @Override
+  public void saveSession(String tokenHash, long userId, long expiresAt) {
+    update(
+        "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)",
+        tokenHash,
+        userId,
+        expiresAt);
+  }
+
+  @Override
+  public Optional<Investigator> findSessionInvestigator(String tokenHash, long now) {
+    return query(
+            "SELECT u.id,u.username,u.display_name FROM users u JOIN sessions s ON s.user_id=u.id"
+                + " WHERE s.token_hash=? AND s.expires_at>?",
+            this::readInvestigator,
+            tokenHash,
+            now)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  public void deleteSession(String tokenHash) {
+    update("DELETE FROM sessions WHERE token_hash=?", tokenHash);
+  }
+
+  @Override
+  public Position findPosition(long userId) {
+    return query(
+            "SELECT x,y FROM users WHERE id=?",
+            row -> new Position(row.getDouble(1), row.getDouble(2)),
+            userId)
+        .stream()
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("Posisi investigator tidak ditemukan."));
+  }
+
+  @Override
+  public void savePosition(long userId, double x, double y) {
+    update("UPDATE users SET x=?,y=? WHERE id=?", x, y, userId);
+  }
+
+  @Override
+  public Map<String, Integer> findBestScores(long userId) {
+    Map<String, Integer> scores = new LinkedHashMap<>();
+    for (Map.Entry<String, Integer> entry :
+        query(
+            "SELECT case_id,best_score FROM progress WHERE user_id=?",
+            row -> Map.entry(row.getString("case_id"), row.getInt("best_score")),
+            userId)) {
+      scores.put(entry.getKey(), entry.getValue());
+    }
+    return scores;
+  }
+
+  @Override
+  public Optional<Run> findActiveRun(long userId) {
+    return query(
+            "SELECT id,case_id,notes,verdict,reason,score,citations_json,completed_at"
+                + " FROM investigations WHERE user_id=? AND status='ACTIVE'",
+            this::readRun,
+            userId)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  public Optional<Run> findClosedRun(long runId, long userId) {
+    return query(
+            "SELECT id,case_id,notes,verdict,reason,score,citations_json,completed_at"
+                + " FROM investigations WHERE id=? AND user_id=? AND status='CLOSED'",
+            this::readRun,
+            runId,
+            userId)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  public List<RunSummary> listRecentClosedRuns(long userId) {
+    return query(
+        "SELECT id,case_id,score,completed_at FROM investigations WHERE user_id=? AND"
+            + " status='CLOSED' ORDER BY id DESC LIMIT 30",
+        row ->
+            new RunSummary(
+                row.getLong("id"),
+                row.getString("case_id"),
+                row.getInt("score"),
+                row.getString("completed_at")),
+        userId);
+  }
+
+  @Override
+  public void createRun(long userId, String caseId) {
+    update("INSERT INTO investigations(user_id,case_id) VALUES(?,?)", userId, caseId);
+  }
+
+  @Override
+  public List<Finding> listFindings(long runId) {
+    return query(
+        "SELECT finding_json FROM findings WHERE run_id=?",
+        row -> {
+          try {
+            return Json.MAPPER.readValue(row.getString("finding_json"), Finding.class);
+          } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Data temuan tersimpan tidak valid.", e);
+          }
+        },
+        runId);
+  }
+
+  @Override
+  public void saveFinding(long runId, Finding finding) {
+    update(
+        "INSERT INTO findings(run_id,evidence_id,finding_json) VALUES(?,?,?)"
+            + " ON DUPLICATE KEY UPDATE run_id=run_id",
+        runId,
+        finding.getEvidenceId(),
+        Json.write(finding));
+  }
+
+  @Override
+  public boolean hasInterview(long runId, String npcId) {
+    return !query(
+            "SELECT 1 FROM interviews WHERE run_id=? AND npc_id=?",
+            row -> row.getInt(1),
+            runId,
+            npcId)
+        .isEmpty();
+  }
+
+  @Override
+  public void saveInterview(long runId, String npcId) {
+    update("INSERT INTO interviews(run_id,npc_id) VALUES(?,?) ON DUPLICATE KEY UPDATE run_id=run_id", runId, npcId);
+  }
+
+  @Override
+  public void saveNotes(long runId, String notes) {
+    update("UPDATE investigations SET notes=? WHERE id=?", notes, runId);
+  }
+
+  @Override
+  public void closeRun(
+      long runId, Verdict verdict, String reason, EvaluationResult result, Set<String> citations) {
+    update(
+        "UPDATE investigations SET status='CLOSED',verdict=?,reason=?,score=?,feedback_json=?,"
+            + "citations_json=?,completed_at=UTC_TIMESTAMP() WHERE id=?",
+        verdict.name(),
+        reason,
+        result.getScore(),
+        Json.write(result),
+        Json.write(citations),
+        runId);
+  }
+
+  @Override
+  public void saveBestScore(long userId, String caseId, int score) {
+    update(
+        "INSERT INTO progress(user_id,case_id,best_score) VALUES(?,?,?)"
+            + " ON DUPLICATE KEY UPDATE best_score=GREATEST(best_score,VALUES(best_score))",
+        userId,
+        caseId,
+        score);
+  }
+
+  @Override
+  public Optional<String> findReport(long runId) {
+    return query("SELECT report_text FROM reports WHERE run_id=?", row -> row.getString(1), runId)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  public void saveReport(long runId, String reportText) {
+    update("INSERT INTO reports(run_id,report_text) VALUES(?,?) ON DUPLICATE KEY UPDATE run_id=run_id", runId, reportText);
+  }
+
+  private Investigator readInvestigator(ResultSet row) throws SQLException {
+    return new Investigator(
+        row.getLong("id"), row.getString("username"), row.getString("display_name"));
+  }
+
+  private Run readRun(ResultSet row) throws SQLException {
+    String verdict = row.getString("verdict");
+    return new Run(
+        row.getLong("id"),
+        row.getString("case_id"),
+        row.getString("notes"),
+        verdict == null ? null : Verdict.valueOf(verdict),
+        row.getString("reason"),
+        row.getInt("score"),
+        row.getString("citations_json"),
+        row.getString("completed_at"));
+  }
+
+  private static String resource(String path) {
+    try (InputStream input = MariaDBCaseRepository.class.getResourceAsStream(path)) {
+      if (input == null) throw new IllegalStateException("Resource tidak ditemukan: " + path);
+      return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new IllegalStateException("Gagal membaca resource: " + path, e);
+    }
+  }
+
+  private <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
+    return withConnection(connection -> {
+      try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        bind(statement, args);
+        try (ResultSet rows = statement.executeQuery()) {
+          List<T> result = new ArrayList<>();
+          while (rows.next()) result.add(mapper.read(rows));
+          return result;
+        }
+      }
+    });
+  }
+
+  private int update(String sql, Object... args) {
+    return withConnection(connection -> {
+      try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        bind(statement, args);
+        return statement.executeUpdate();
+      }
+    });
+  }
+
+  private void bind(PreparedStatement statement, Object[] args) throws SQLException {
+    for (int i = 0; i < args.length; i++) statement.setObject(i + 1, args[i]);
+  }
+
+  private <T> T withConnection(SqlWork<T> work) {
+    Connection active = currentTransaction.get();
+    try {
+      if (active != null) return work.run(active);
+      try (Connection connection = JDBC.getConnection()) {
+        return work.run(connection);
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException("Operasi database CyberCase gagal.", e);
+    }
+  }
+
+  @Override
+  public synchronized <T> T transaction(Work<T> work) {
+    if (currentTransaction.get() != null) {
+      throw new IllegalStateException("Transaksi bersarang tidak didukung.");
+    }
+    try (Connection connection = JDBC.getConnection()) {
+      connection.setAutoCommit(false);
+      currentTransaction.set(connection);
+      try {
+        T result = work.run();
+        connection.commit();
+        return result;
+      } catch (SQLException | RuntimeException | Error e) {
+        try {
+          connection.rollback();
+        } catch (SQLException rollbackError) {
+          e.addSuppressed(rollbackError);
+        }
+        throw e;
+      } finally {
+        currentTransaction.remove();
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException("Transaksi database CyberCase gagal.", e);
+    }
+  }
+
+  @FunctionalInterface
+  private interface SqlWork<T> {
+    T run(Connection connection) throws SQLException;
+  }
+
+  @FunctionalInterface
+  private interface RowMapper<T> {
+    T read(ResultSet row) throws SQLException;
+  }
+}

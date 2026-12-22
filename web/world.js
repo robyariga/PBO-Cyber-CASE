@@ -1,0 +1,80 @@
+// The new 2.5D office uses the same logical grid and object collision map.
+import {paintOffice25D, drawCharacter25D} from './visuals25.js';
+export const OBJECTS=[
+ {id:'board',name:'Papan misi',x:830,y:280,box:[720,100,220,155],kind:'board'},
+ {id:'raka',name:'Raka · Admin sistem',x:340,y:275,box:[322,225,36,48],kind:'npc'},
+ {id:'logs',name:'Terminal Log',x:408,y:390,box:[70,295,310,140],kind:'station'},
+ {id:'files',name:'Meja Berkas',x:430,y:570,box:[85,475,320,160],kind:'station'},
+ {id:'sari',name:'Sari · Staf arsip',x:535,y:475,box:[517,425,36,48],kind:'npc'},
+ {id:'network',name:'Terminal Jaringan',x:860,y:390,box:[590,292,250,165],kind:'station'},
+ {id:'naya',name:'Naya · Analis jaringan',x:970,y:390,box:[952,340,36,48],kind:'npc'},
+ {id:'report',name:'Meja keputusan',x:570,y:335,box:[455,170,230,145],kind:'report'}
+];
+const BLOCKS=[
+ [24,82,1104,76],[24,650,1104,32],[8,82,24,600],[1120,82,24,600],
+ [104,90,185,180],[290,145,130,115],[720,100,220,155],
+ [70,295,310,140],[85,475,320,160],[590,292,250,165],
+ [455,170,230,145],[810,510,220,130],
+ [322,250,36,25],[517,450,36,25],[952,365,36,25]
+];
+const W=1152,H=704;
+export class World{
+ constructor(canvas,{interact,hint,move,room,toast,blocked}){
+  this.canvas=canvas;this.ctx=canvas.getContext('2d');this.callbacks={interact,hint,move,room,toast,blocked};this.player={x:500,y:550,dir:0,step:0,moving:false};this.keys=new Set();this.path=[];this.enabled=false;this.target=null;this.hover=null;this.quest=null;this.time=0;
+  this.background=document.createElement('canvas');this.background.width=W;this.background.height=H;paintOffice25D(this.background.getContext('2d'));
+  this.officeArt=new Image();this.officeArt.onload=()=>{const ctx=this.background.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.drawImage(this.officeArt,0,0,W,H);};this.officeArt.onerror=()=>this.callbacks.toast('Gambar kantor tidak dapat dimuat. Periksa file game lalu jalankan ulang.');this.officeArt.src=new URL('office-25d.png', import.meta.url).href;
+  this.sprites=new Image();this.sprites.src=new URL('characters-25d.png', import.meta.url).href;
+  window.addEventListener('keydown',e=>{if(!this.enabled||blocked()||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','W','A','S','D','e','E'].includes(e.key)){e.preventDefault();if(e.key.toLowerCase()==='e'){if(!e.repeat)this.interact();}else{this.keys.add(e.key.toLowerCase());this.path=[];this.target=null;}}});
+  window.addEventListener('keyup',e=>this.keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>this.stop());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)this.stop();});
+  canvas.addEventListener('pointermove',e=>{const p=this.point(e);this.hover=OBJECTS.find(o=>this.hit(o,p))||null;canvas.style.cursor=this.hover?'pointer':'crosshair';});
+  canvas.addEventListener('pointerleave',()=>this.hover=null);
+  canvas.addEventListener('click',e=>{if(!this.enabled||blocked())return;canvas.focus();const p=this.point(e),obj=OBJECTS.find(o=>this.hit(o,p));if(obj)this.go(obj.x,obj.y,obj);else this.go(p.x,p.y);});
+  document.querySelectorAll('[data-move]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(this.enabled&&!blocked()){this.path=[];this.keys.add(b.dataset.move.toLowerCase());}});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>this.keys.delete(b.dataset.move.toLowerCase()));});
+  let prev=performance.now();const frame=t=>{const dt=Math.min((t-prev)/1000,.035);prev=t;this.time=t/1000;this.tick(dt);this.draw();requestAnimationFrame(frame);};requestAnimationFrame(frame);
+ }
+ point(e){const b=this.canvas.getBoundingClientRect();return{x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height};}
+ hit(o,p){const [x,y,w,h]=o.box;return p.x>x-8&&p.x<x+w+8&&p.y>y-8&&p.y<y+h+8;}
+ stop(){this.keys.clear();this.path=[];this.target=null;this.player.moving=false;}
+ setPosition(x,y){if(this.free(x,y)){this.player.x=x;this.player.y=y;}else{this.player.x=500;this.player.y=550;}}
+ free(x,y){return x>=42&&x<=1110&&y>=170&&y<=640&&!BLOCKS.some(([bx,by,bw,bh])=>x+10>bx&&x-10<bx+bw&&y+5>by&&y-8<by+bh);}
+ nearest(){let best=null,d=76;for(const o of OBJECTS){const dist=Math.hypot(this.player.x-o.x,this.player.y-o.y);if(dist<d){d=dist;best=o;}}return best;}
+ interact(){if(this.callbacks.blocked()||!this.enabled)return;const o=this.nearest();if(o){this.stop();this.callbacks.interact(o);}else this.callbacks.toast('Dekati NPC atau workstation. Klik objek untuk berjalan ke sana.');}
+ go(x,y,target=null){
+  const cell=16,cols=72;const key=(a,b)=>b*cols+a;let start=[Math.round(this.player.x/cell),Math.round(this.player.y/cell)];
+  const reachable=(a,b)=>{for(let i=1;i<=8;i++)if(!this.free(this.player.x+(a-this.player.x)*i/8,this.player.y+(b-this.player.y)*i/8))return false;return true;};
+  let starts=[];for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++){const a=(start[0]+dx)*cell,b=(start[1]+dy)*cell;if(this.free(a,b)&&reachable(a,b))starts.push([start[0]+dx,start[1]+dy]);}
+  starts.sort((a,b)=>Math.hypot(a[0]*cell-this.player.x,a[1]*cell-this.player.y)-Math.hypot(b[0]*cell-this.player.x,b[1]*cell-this.player.y));if(!starts.length){this.callbacks.toast('Geser sedikit dengan tombol arah, lalu coba lagi.');return;}start=starts[0];
+  let goal=[Math.round(x/cell),Math.round(y/cell)];
+  if(!this.free(goal[0]*cell,goal[1]*cell)){let candidates=[];for(let dx=-5;dx<=5;dx++)for(let dy=-5;dy<=5;dy++)if(this.free((goal[0]+dx)*cell,(goal[1]+dy)*cell))candidates.push([goal[0]+dx,goal[1]+dy]);candidates.sort((a,b)=>Math.hypot(a[0]*cell-x,a[1]*cell-y)-Math.hypot(b[0]*cell-x,b[1]*cell-y));if(!candidates.length)return;goal=candidates[0];}
+  const queue=[start],parents=new Map([[key(...start),null]]);let end=null;
+  for(let i=0;i<queue.length&&i<5000;i++){const n=queue[i];if(n[0]===goal[0]&&n[1]===goal[1]){end=n;break;}for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]){const a=n[0]+dx,b=n[1]+dy,k=key(a,b);if(!parents.has(k)&&this.free(a*cell,b*cell)){parents.set(k,n);queue.push([a,b]);}}}
+  if(!end){this.callbacks.toast('Jalur terhalang. Coba titik lantai di dekatnya.');return;}
+  const route=[];while(end){route.push({x:end[0]*cell,y:end[1]*cell});end=parents.get(key(...end));}this.path=route.reverse();this.target=target;this.keys.clear();
+ }
+ tick(dt){
+  const p=this.player;p.moving=false;if(!this.enabled||this.callbacks.blocked()){this.keys.clear();return;}
+  let dx=0,dy=0;const k=this.keys;if(k.has('w')||k.has('arrowup'))dy--;if(k.has('s')||k.has('arrowdown'))dy++;if(k.has('a')||k.has('arrowleft'))dx--;if(k.has('d')||k.has('arrowright'))dx++;
+  const speed=157;
+  if(dx||dy){const len=Math.hypot(dx,dy);dx=dx/len*speed*dt;dy=dy/len*speed*dt;}else if(this.path.length){const dest=this.path[0],dist=Math.hypot(dest.x-p.x,dest.y-p.y);if(dist<3){p.x=dest.x;p.y=dest.y;this.callbacks.move(p);this.path.shift();if(!this.path.length&&this.target){const o=this.target;this.target=null;if(Math.hypot(p.x-o.x,p.y-o.y)<80)this.callbacks.interact(o);}return;}dx=(dest.x-p.x)/dist*Math.min(dist,speed*dt);dy=(dest.y-p.y)/dist*Math.min(dist,speed*dt);}
+  if(dx||dy){const oldx=p.x,oldy=p.y;if(this.free(p.x+dx,p.y))p.x+=dx;if(this.free(p.x,p.y+dy))p.y+=dy;p.moving=Math.hypot(p.x-oldx,p.y-oldy)>.01;if(!p.moving&&this.path.length){this.path=[];this.target=null;}if(Math.abs(dx)>Math.abs(dy))p.dir=dx>0?2:1;else p.dir=dy>0?0:3;p.step+=dt*10;if(p.moving)this.callbacks.move(p);}
+  const near=this.nearest();this.callbacks.hint(near);this.callbacks.room(p.x<420?'01 — MEJA FORENSIK':p.x<820?'02 — AREA ANALISIS':'03 — PAPAN KASUS');
+ }
+ rect(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);}
+ text(c,s,x,y,color='#9bafbc',size=9){c.font=size+'px Consolas,monospace';c.fillStyle=color;c.fillText(s,x,y);}
+ draw(){
+  const c=this.ctx;c.clearRect(0,0,W,H);c.drawImage(this.background,0,0);
+  // Soft pools of screen light remain pixel-aligned.
+  const chars=[{x:340,y:275,sprite:1,coat:'#dfd7cd',hair:'#443b41',dir:0},{x:535,y:475,sprite:2,coat:'#d6d0cd',hair:'#72504b',skin:'#ddb997',dir:1},{x:970,y:390,sprite:3,coat:'#8294bb',hair:'#263646',skin:'#b88e74',dir:1},{...this.player,sprite:0,player:true,coat:'#568f9e'}];chars.sort((a,b)=>a.y-b.y).forEach(p=>drawCharacter25D(c,p.x,p.y,{...p,sprites:this.sprites}));
+  for(const [id,label]of [['raka','RAKA'],['sari','SARI'],['naya','NAYA']]){const o=OBJECTS.find(a=>a.id===id);this.rect(c,o.x-19,o.y+9,38,14,'#192337e8');this.text(c,label,o.x-12,o.y+19,'#dcefff',8);}
+  if(this.enabled){const p=this.player;this.rect(c,p.x-22,p.y-115,44,17,'#16223be8');this.rect(c,p.x-22,p.y-115,44,2,'#62e9f3');this.text(c,'KAMU',p.x-13,p.y-103,'#dffcff',9);}
+  const near=this.enabled&&!this.callbacks.blocked()?this.nearest():null;
+  for(const o of OBJECTS){const relevant=o.id==='board'&&!this.quest||o.id==='report'&&this.quest?.findings?.length>=2||this.quest?.npc===o.id&&!this.quest?.interviewed||this.quest?.evidences?.some(e=>e.station===o.id&&!e.analyzed);if(relevant){const py=o.box[1]-10+Math.round(Math.sin(this.time*3)*3);this.rect(c,o.box[0]+o.box[2]/2-3,py,6,6,'#e9c68a');this.rect(c,o.box[0]+o.box[2]/2-1,py+7,2,2,'#e9c68a');}
+    if(near?.id===o.id||this.hover?.id===o.id){const [x,y,w,h]=o.box;c.strokeStyle='#a4efd0';c.lineWidth=2;c.setLineDash([5,5]);c.strokeRect(x-4,y-5,w+8,h+9);c.setLineDash([]);}
+  }
+  if(this.path.length){const p=this.path[this.path.length-1];c.strokeStyle='#93e1c5';c.lineWidth=2;c.beginPath();c.ellipse(p.x,p.y,10,5,0,0,Math.PI*2);c.stroke();}
+  // Rack status lights animate independently from the static office.
+  // Server lights belong to the painted scene; markers and sprites animate independently.
+ }
+}
+

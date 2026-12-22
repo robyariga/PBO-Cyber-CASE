@@ -1,0 +1,295 @@
+package id.cybercase.web;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import id.cybercase.domain.*;
+import id.cybercase.infra.Json;
+import id.cybercase.service.*;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/** HTTP adapter. Domain rules remain in GameSession and CaseEvaluator. */
+@WebServlet(urlPatterns = "/api/*", loadOnStartup = 1)
+public final class GameServlet extends HttpServlet {
+  private static final Logger LOG = Logger.getLogger(GameServlet.class.getName());
+  private AuthService auth;
+  private GameSession game;
+  private final Map<String, ArrayDeque<Long>> attempts = new HashMap<>();
+
+  @Override
+  public void init() throws ServletException {
+    auth = (AuthService) getServletContext().getAttribute("authService");
+    game = (GameSession) getServletContext().getAttribute("gameSession");
+    if (auth == null || game == null) {
+      throw new ServletException("Service CyberCase belum tersedia.");
+    }
+  }
+
+  @Override
+  protected void service(HttpServletRequest request, HttpServletResponse response)
+      throws ServletException, IOException {
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("X-Frame-Options", "DENY");
+    response.setHeader("Referrer-Policy", "same-origin");
+    response.setHeader(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src"
+            + " 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    response.setHeader("Cache-Control", "no-store");
+    try {
+      String method = request.getMethod();
+      if (!"GET".equals(method) && !"POST".equals(method)) {
+        throw new ApiException(405, "Metode tidak didukung.");
+      }
+      super.service(request, response);
+    } catch (ApiException e) {
+      json(response, e.getStatus(), Map.of("error", e.getMessage()));
+    } catch (IllegalArgumentException e) {
+      String message = e.getMessage() == null ? "Input tidak valid." : e.getMessage();
+      json(response, 400, Map.of("error", message));
+    } catch (RuntimeException e) {
+      LOG.log(Level.SEVERE, "Kesalahan saat memproses permintaan", e);
+      json(response, 500, Map.of("error", "Terjadi kesalahan server. Periksa terminal lalu coba lagi."));
+    }
+  }
+
+  @Override
+  protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    String path = path(request);
+    if ("/health".equals(path)) {
+      json(response, 200, Map.of("status", "ok"));
+      return;
+    }
+    if ("/login".equals(path) || "/register".equals(path)) {
+      throw new ApiException(405, "Gunakan POST.");
+    }
+
+    Investigator investigator = requireInvestigator(request);
+    switch (path) {
+      case "/state":
+        json(response, 200, game.state(investigator));
+        break;
+      case "/report":
+        downloadReport(request, response, investigator);
+        break;
+      case "/logout":
+      case "/start":
+      case "/inspect":
+      case "/analyze":
+      case "/interview":
+      case "/notes":
+      case "/position":
+      case "/submit":
+        throw new ApiException(405, "Gunakan POST.");
+      default:
+        throw new ApiException(404, "Endpoint tidak ditemukan.");
+    }
+  }
+
+  @Override
+  protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    checkOrigin(request);
+    JsonNode data = body(request);
+    String path = path(request);
+    if ("/login".equals(path) || "/register".equals(path)) {
+      signIn(request, response, data, "/register".equals(path));
+      return;
+    }
+
+    Investigator investigator = requireInvestigator(request);
+    Object result;
+    switch (path) {
+      case "/logout":
+        auth.logout(cookie(request));
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+          session.invalidate();
+        }
+        setCookie(request, response, "", 0);
+        result = Map.of("ok", true);
+        break;
+      case "/start":
+        result = game.start(investigator, field(data, "caseId", 40));
+        break;
+      case "/inspect":
+        result = game.inspect(investigator, field(data, "evidenceId", 40));
+        break;
+      case "/analyze":
+        result = game.analyze(investigator, field(data, "evidenceId", 40));
+        break;
+      case "/interview":
+        result = game.interview(investigator, field(data, "npc", 30));
+        break;
+      case "/notes":
+        result = game.notes(investigator, field(data, "notes", 4000));
+        break;
+      case "/position":
+        if (!data.path("x").isNumber() || !data.path("y").isNumber()) {
+          throw new ApiException(400, "Posisi tidak valid.");
+        }
+        game.position(investigator, data.path("x").asDouble(), data.path("y").asDouble());
+        result = Map.of("ok", true);
+        break;
+      case "/submit":
+        result = submit(investigator, data);
+        break;
+      case "/state":
+      case "/report":
+        throw new ApiException(405, "Gunakan GET.");
+      default:
+        throw new ApiException(404, "Endpoint tidak ditemukan.");
+    }
+    json(response, 200, result);
+  }
+
+  private String path(HttpServletRequest request) {
+    return request.getPathInfo() == null ? "" : request.getPathInfo();
+  }
+
+  private void signIn(
+      HttpServletRequest request, HttpServletResponse response, JsonNode data, boolean register)
+      throws IOException {
+    throttle(request);
+    String username = field(data, "username", 24).trim();
+    String password = field(data, "password", 128);
+    Investigator investigator;
+    if (register) {
+      String displayName = field(data, "displayName", 40).trim();
+      investigator = auth.register(username, displayName, password);
+    } else {
+      investigator = auth.authenticate(username, password);
+    }
+    String token = auth.createSession(investigator);
+    HttpSession previous = request.getSession(false);
+    if (previous != null) {
+      previous.invalidate();
+    }
+    HttpSession session = request.getSession(true);
+    bindSession(session, investigator);
+    setCookie(request, response, token, 604800);
+    json(response, 200, game.state(investigator));
+  }
+
+  private Investigator requireInvestigator(HttpServletRequest request) {
+    Investigator investigator = auth.require(cookie(request));
+    HttpSession session = request.getSession(true);
+    Object boundId = session.getAttribute("investigatorId");
+    if (boundId != null && !boundId.equals(investigator.getId())) {
+      session.invalidate();
+      session = request.getSession(true);
+    }
+    bindSession(session, investigator);
+    return investigator;
+  }
+
+  private void bindSession(HttpSession session, Investigator investigator) {
+    session.setAttribute("investigatorId", investigator.getId());
+    session.setMaxInactiveInterval(7 * 24 * 60 * 60);
+  }
+
+  private Map<String, Object> submit(Investigator investigator, JsonNode data) {
+    Verdict verdict;
+    try {
+      verdict = Verdict.valueOf(field(data, "verdict", 40));
+    } catch (IllegalArgumentException e) {
+      throw new ApiException(400, "Keputusan tidak valid.");
+    }
+    JsonNode references = data.path("citations");
+    if (!references.isArray() || references.size() > 3) {
+      throw new ApiException(400, "Rujukan bukti tidak valid.");
+    }
+    Set<String> citations = new HashSet<>();
+    for (JsonNode reference : references) {
+      citations.add(reference.asText());
+    }
+    return game.submit(investigator, verdict, field(data, "reason", 2000), citations);
+  }
+
+  private void downloadReport(
+      HttpServletRequest request, HttpServletResponse response, Investigator investigator)
+      throws IOException {
+    long id;
+    try {
+      id = Long.parseLong(request.getParameter("id"));
+    } catch (NumberFormatException e) {
+      throw new ApiException(400, "ID laporan tidak valid.");
+    }
+    String report = game.report(investigator, id);
+    response.setHeader("Content-Disposition", "attachment; filename=cybercase-run-" + id + ".txt");
+    send(response, 200, "text/plain; charset=utf-8", report.getBytes(StandardCharsets.UTF_8));
+  }
+
+  private void checkOrigin(HttpServletRequest req) {
+    String contentType = req.getContentType();
+    if (contentType == null || !contentType.toLowerCase(Locale.ROOT).startsWith("application/json"))
+      throw new ApiException(415, "Gunakan application/json.");
+    String origin = req.getHeader("Origin"), host = req.getHeader("Host");
+    if (origin != null && !origin.equals("http://" + host) && !origin.equals("https://" + host))
+      throw new ApiException(403, "Origin tidak diizinkan.");
+    if ("cross-site".equals(req.getHeader("Sec-Fetch-Site")))
+      throw new ApiException(403, "Permintaan lintas situs ditolak.");
+  }
+
+  private synchronized void throttle(HttpServletRequest req) {
+    long now = System.currentTimeMillis();
+    String ip = req.getRemoteAddr();
+    attempts
+        .entrySet()
+        .removeIf(e -> e.getValue().isEmpty() || e.getValue().getLast() < now - 60000);
+    ArrayDeque<Long> q = attempts.computeIfAbsent(ip, k -> new ArrayDeque<>());
+    while (!q.isEmpty() && q.peek() < now - 60000) q.remove();
+    if (q.size() >= 20) throw new ApiException(429, "Terlalu banyak percobaan. Tunggu satu menit.");
+    q.add(now);
+  }
+
+  private JsonNode body(HttpServletRequest req) throws IOException {
+    byte[] bytes = req.getInputStream().readNBytes(20001);
+    if (bytes.length > 20000) throw new ApiException(413, "Data terlalu besar.");
+    JsonNode node = Json.read(new String(bytes, StandardCharsets.UTF_8));
+    if (node == null || !node.isObject()) throw new ApiException(400, "JSON harus berupa objek.");
+    return node;
+  }
+
+  private String field(JsonNode b, String key, int max) {
+    JsonNode n = b.get(key);
+    if (n == null || !n.isTextual() || n.asText().length() > max)
+      throw new ApiException(400, "Isian " + key + " tidak valid.");
+    return n.asText();
+  }
+
+  static String cookie(HttpServletRequest req) {
+    Cookie[] cookies = req.getCookies();
+    if (cookies == null) return null;
+    for (Cookie c : cookies) if ("cybercase_session".equals(c.getName())) return c.getValue();
+    return null;
+  }
+
+  private void setCookie(HttpServletRequest request, HttpServletResponse response, String value, int age) {
+    String path = request.getContextPath() + "/";
+    String secure = request.isSecure() ? "; Secure" : "";
+    response.addHeader(
+        "Set-Cookie", "cybercase_session=" + value + "; Path=" + path
+            + "; HttpOnly; SameSite=Strict; Max-Age=" + age + secure);
+  }
+
+  private void json(HttpServletResponse res, int status, Object data) throws IOException {
+    send(
+        res,
+        status,
+        "application/json; charset=utf-8",
+        Json.write(data).getBytes(StandardCharsets.UTF_8));
+  }
+
+  private void send(HttpServletResponse res, int status, String type, byte[] data)
+      throws IOException {
+    res.setStatus(status);
+    res.setContentType(type);
+    res.setContentLength(data.length);
+    res.getOutputStream().write(data);
+  }
+}

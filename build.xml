@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="CyberCase" default="default" basedir=".">
+    <description>Build CyberCase menjadi WAR untuk Tomcat.</description>
+    <import file="nbproject/build-impl.xml"/>
+</project>
