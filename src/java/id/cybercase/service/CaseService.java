@@ -10,7 +10,11 @@ public final class CaseService {
   private final Map<String, JsonNode> keys = new HashMap<>();
 
   public CaseService(CaseRepository db) {
-    for (String content : db.listCaseContents()) {
+    this(db.listCaseContents());
+  }
+
+  CaseService(List<String> contents) {
+    for (String content : contents) {
       JsonNode c = Json.read(content);
       List<Evidence> evidence = new ArrayList<>();
       for (JsonNode e : c.path("evidences")) {
@@ -37,8 +41,9 @@ public final class CaseService {
                       source,
                       raw,
                       station,
-                      e.path("bytes").asLong(),
-                      e.path("approved").asBoolean());
+                      e.path("bytes").isIntegralNumber() && e.path("bytes").canConvertToLong()
+                          ? e.path("bytes").longValue() : null,
+                      flag(e, "approved"));
               case "FILE" ->
                   new FileEvidence(
                       id,
@@ -46,8 +51,8 @@ public final class CaseService {
                       source,
                       raw,
                       station,
-                      e.path("hashMatches").asBoolean(),
-                      t(e, "signature"));
+                      flag(e, "hashMatches"),
+                      e.path("signature").asText(null));
               default -> throw new IllegalStateException("Jenis bukti tidak dikenali.");
             });
       }
@@ -65,6 +70,10 @@ public final class CaseService {
       cases.put(f.getId(), f);
       keys.put(f.getId(), c);
     }
+  }
+
+  private static Boolean flag(JsonNode node, String key) {
+    return node.path(key).isBoolean() ? node.path(key).booleanValue() : null;
   }
 
   private static String t(JsonNode n, String key) {

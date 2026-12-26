@@ -69,7 +69,7 @@ export class World{
   for(const [id,label]of [['raka','RAKA'],['sari','SARI'],['naya','NAYA']]){const o=OBJECTS.find(a=>a.id===id);this.rect(c,o.x-19,o.y+9,38,14,'#192337e8');this.text(c,label,o.x-12,o.y+19,'#dcefff',8);}
   if(this.enabled){const p=this.player;this.rect(c,p.x-22,p.y-115,44,17,'#16223be8');this.rect(c,p.x-22,p.y-115,44,2,'#62e9f3');this.text(c,'KAMU',p.x-13,p.y-103,'#dffcff',9);}
   const near=this.enabled&&!this.callbacks.blocked()?this.nearest():null;
-  for(const o of OBJECTS){const relevant=o.id==='board'&&!this.quest||o.id==='report'&&this.quest?.findings?.length>=2||this.quest?.npc===o.id&&!this.quest?.interviewed||this.quest?.evidences?.some(e=>e.station===o.id&&!e.analyzed);if(relevant){const py=o.box[1]-10+Math.round(Math.sin(this.time*3)*3);this.rect(c,o.box[0]+o.box[2]/2-3,py,6,6,'#e9c68a');this.rect(c,o.box[0]+o.box[2]/2-1,py+7,2,2,'#e9c68a');}
+  for(const o of OBJECTS){const relevant=o.id==='board'&&!this.quest||o.id==='report'&&this.quest?.analyzedCount>=2||this.quest?.npc===o.id&&!this.quest?.interviewed||this.quest?.evidences?.some(e=>e.station===o.id&&!e.analyzed);if(relevant){const py=o.box[1]-10+Math.round(Math.sin(this.time*3)*3);this.rect(c,o.box[0]+o.box[2]/2-3,py,6,6,'#e9c68a');this.rect(c,o.box[0]+o.box[2]/2-1,py+7,2,2,'#e9c68a');}
     if(near?.id===o.id||this.hover?.id===o.id){const [x,y,w,h]=o.box;c.strokeStyle='#a4efd0';c.lineWidth=2;c.setLineDash([5,5]);c.strokeRect(x-4,y-5,w+8,h+9);c.setLineDash([]);}
   }
   if(this.path.length){const p=this.path[this.path.length-1];c.strokeStyle='#93e1c5';c.lineWidth=2;c.beginPath();c.ellipse(p.x,p.y,10,5,0,0,Math.PI*2);c.stroke();}

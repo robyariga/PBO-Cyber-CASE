@@ -97,6 +97,7 @@ public final class GameSession {
     view.put("briefing", c.getBriefing());
     view.put("npc", c.getNpc());
     view.put("evidences", evidence);
+    view.put("analyzedCount", seen.size());
     view.put("findings", findings);
     view.put("notes", run.getNotes());
     view.put("interviewed", db.hasInterview(id, c.getNpc()));
@@ -127,27 +128,18 @@ public final class GameSession {
 
   public synchronized Map<String, Object> inspect(Investigator u, String evidenceId) {
     Run run = active(u);
-    Evidence e = cases.get(run.getCaseId()).evidence(evidenceId);
-    return Map.of(
-        "id",
-        e.getId(),
-        "title",
-        e.getTitle(),
-        "source",
-        e.getSource(),
-        "summary",
-        e.getSummary(),
-        "raw",
-        e.getRaw(),
-        "station",
-        e.getStation());
+    return EvidenceService.inspect(cases.get(run.getCaseId()).evidence(evidenceId));
   }
 
-  public synchronized Map<String, Object> analyze(Investigator u, String evidenceId) {
+  public Map<String, Object> analyze(Investigator u, String evidenceId) {
+    return analyze(u, evidenceId, Set.of());
+  }
+
+  public synchronized Map<String, Object> analyze(Investigator u, String evidenceId, Set<String> indicators) {
     Run run = active(u);
     Investigation inv = loader.load(run, u);
     Evidence e = inv.getCaseFile().evidence(evidenceId);
-    inv.analyzeEvidence(e);
+    inv.analyzeEvidence(e, indicators);
     for (Finding finding : inv.getFindings()) {
       if (finding.getEvidenceId().equals(evidenceId)) db.saveFinding(inv.getId(), finding);
     }

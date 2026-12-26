@@ -47,3 +47,25 @@ input,textarea,select{background:#101a2b;border-color:#536782;color:#f5f8ff}inpu
 .login-lab .lab-result strong{margin-right:8px;letter-spacing:.08em}
 .login-lab code{font-size:12px;color:#a8d9d4}
 @media(max-width:520px){.login-lab .lab-fields{grid-template-columns:1fr}}
+.practice-list:not(:first-child){margin-top:24px;border-top:1px solid var(--line);padding-top:18px}
+.practice-list h3{color:var(--text);margin:0}
+.practice-list p{margin:4px 0 14px}
+#practiceForm .lab-fields label{margin:0;min-width:0}
+#practiceForm .hash-input{grid-column:1/-1}
+.hash-input input,.metadata strong{font:13px/1.6 Consolas,monospace}
+.modal-heading>div,#modalContent,.evidence-item>span,.metadata strong{overflow-wrap:anywhere;min-width:0}
+.evidence-item{min-width:0}
+.evidence-item>span:last-child,.citation input{flex-shrink:0}
+.metadata{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}
+.metadata.file-fields>:is(:first-child,:last-child){grid-column:1/-1}
+.metadata>*{display:flex;align-items:flex-start;gap:10px;border-bottom:1px solid #465571;padding:10px;margin:0;font-size:12px;color:#b4c6df}
+.metadata strong{display:block;color:var(--text)}
+.metadata label,details summary,.citation{cursor:pointer}
+.metadata label:hover,.metadata label:has(:checked){background:#213c4b}
+.metadata label:has(:checked) strong,details summary{color:var(--mint)}
+.metadata input{width:16px;height:16px;flex:none;margin:3px 0;accent-color:var(--mint)}
+.metadata input:focus-visible,.citation input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.find-card p,.citation small{white-space:pre-line}
+.citation small{display:block;color:#cad8e8;font-size:12px;line-height:1.5;margin-top:5px}
+.citation span{color:var(--mint)}
+@media(max-width:520px){.metadata{grid-template-columns:1fr}.evidence-item{gap:9px;padding:12px}.evidence-item .evidence-icon{display:none}}

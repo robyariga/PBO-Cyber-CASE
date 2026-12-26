@@ -43,8 +43,21 @@ public final class Investigation {
   }
 
   public void analyzeEvidence(Evidence evidence) {
+    analyzeEvidence(evidence, Set.of());
+  }
+
+  public void analyzeEvidence(Evidence evidence, Set<String> indicators) {
+    Map<String, String> fields = evidence.getMetadata();
+    List<String> marked = new ArrayList<>();
+    for (String key : indicators) {
+      String value = fields.get(key);
+      if (value == null) throw new IllegalArgumentException("Indikator tidak tersedia pada bukti ini.");
+      marked.add(key + ": " + value);
+    }
     for (Finding finding : evidence.analyze()) {
-      addFinding(finding);
+      if (marked.isEmpty()) addFinding(finding);
+      else addFinding(new Finding(finding.getId(), finding.getEvidenceId(), finding.getCategory(),
+          finding.getSeverity(), finding.getExplanation() + "\nDitandai: " + String.join("; ", marked)));
     }
   }
 

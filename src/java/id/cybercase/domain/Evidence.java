@@ -1,6 +1,7 @@
 package id.cybercase.domain;
 
 import java.util.List;
+import java.util.Map;
 
 /** An evidence object belongs to exactly one CaseFile. Subclasses implement analysis. */
 public abstract class Evidence {
@@ -40,6 +41,11 @@ public abstract class Evidence {
   }
 
   public abstract String getSummary();
+
+  /** Kolom inspeksi yang dapat ditandai oleh investigator. */
+  public Map<String, String> getMetadata() {
+    return Map.of();
+  }
 
   public abstract List<Finding> analyze();
 

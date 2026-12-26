@@ -1,5 +1,6 @@
 package id.cybercase.domain;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
@@ -75,6 +76,12 @@ public final class CaseFile {
 
   public List<Evidence> getEvidences() {
     return evidences;
+  }
+
+  public CaseFile withEvidence(Evidence evidence) {
+    var updated = new ArrayList<>(evidences);
+    updated.add(evidence);
+    return new CaseFile(id, order, title, subtitle, description, briefing, npc, npcDialog, updated);
   }
 
   public Evidence evidence(String id) {

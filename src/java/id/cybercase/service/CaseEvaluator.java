@@ -19,9 +19,9 @@ public final class CaseEvaluator {
       boolean interviewed) {
     JsonNode key = cases.answerKey(inv.getCaseFile().getId());
     boolean correct = verdict.name().equals(key.path("answer").asText());
-    int analysis = inv.getFindings().size() * 10;
     Set<String> collected = new HashSet<>();
     inv.getFindings().forEach(f -> collected.add(f.getEvidenceId()));
+    int analysis = collected.size() * 10;
     int cited = (int) citations.stream().filter(collected::contains).count() * 5;
     int concepts = 0;
     String normalized = reason.toLowerCase(Locale.ROOT);

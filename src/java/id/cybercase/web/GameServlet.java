@@ -74,12 +74,17 @@ public final class GameServlet extends HttpServlet {
       case "/state":
         json(response, 200, game.state(investigator));
         break;
+      case "/practice":
+        json(response, 200, practice(request, investigator).list());
+        break;
       case "/report":
         downloadReport(request, response, investigator);
         break;
       case "/logout":
       case "/start":
       case "/simulate-login":
+      case "/practice/inspect":
+      case "/practice/analyze":
       case "/inspect":
       case "/analyze":
       case "/interview":
@@ -117,6 +122,16 @@ public final class GameServlet extends HttpServlet {
       case "/start":
         result = game.start(investigator, field(data, "caseId", 40));
         break;
+      case "/practice":
+        result = EvidenceService.inspect(registerPractice(practice(request, investigator), data));
+        break;
+      case "/practice/inspect":
+        result = EvidenceService.inspect(practice(request, investigator).getPractice()
+            .evidence(field(data, "evidenceId", 40)));
+        break;
+      case "/practice/analyze":
+        result = practice(request, investigator).analyze(field(data, "evidenceId", 40));
+        break;
       case "/simulate-login":
         JsonNode failures = data.path("failures");
         if (!failures.isIntegralNumber() || !failures.canConvertToInt()
@@ -133,7 +148,7 @@ public final class GameServlet extends HttpServlet {
         result = game.inspect(investigator, field(data, "evidenceId", 40));
         break;
       case "/analyze":
-        result = game.analyze(investigator, field(data, "evidenceId", 40));
+        result = game.analyze(investigator, field(data, "evidenceId", 40), indicators(data));
         break;
       case "/interview":
         result = game.interview(investigator, field(data, "npc", 30));
@@ -162,6 +177,54 @@ public final class GameServlet extends HttpServlet {
 
   private String path(HttpServletRequest request) {
     return request.getPathInfo() == null ? "" : request.getPathInfo();
+  }
+
+  private EvidenceService practice(HttpServletRequest request, Investigator investigator) {
+    HttpSession session = request.getSession(false);
+    if (session == null || !Long.valueOf(investigator.getId()).equals(session.getAttribute("investigatorId")))
+      throw new ApiException(401, "Sesi latihan berakhir.");
+    synchronized (session) {
+      EvidenceService service = (EvidenceService) session.getAttribute("practice");
+      if (service == null) {
+        service = new EvidenceService(investigator.getId());
+        session.setAttribute("practice", service);
+      }
+      return service;
+    }
+  }
+
+  private Evidence registerPractice(EvidenceService service, JsonNode data) {
+    switch (field(data, "station", 20)) {
+      case "network":
+        if (!data.path("approved").isBoolean())
+          throw new ApiException(400, "Pilih status tujuan.");
+        return service.registerNetwork(input(data, "sourceIp"), input(data, "destinationIp"),
+            input(data, "destinationPort"), input(data, "bytes"), data.get("approved").booleanValue());
+      case "files":
+        return service.registerFile(input(data, "fileName"), input(data, "signature"),
+            input(data, "actual"), input(data, "baseline"));
+      default:
+        throw new ApiException(400, "Pilih Terminal Jaringan atau Meja Berkas.");
+    }
+  }
+
+  // Form mengirim angka sebagai teks agar nilai long tidak dibulatkan oleh JavaScript.
+  private String input(JsonNode data, String key) {
+    JsonNode value = data.get(key);
+    if (value == null || value.isNull()) return "";
+    if (!value.isTextual() && !(value.isIntegralNumber() && (key.equals("destinationPort") || key.equals("bytes"))))
+      throw new ApiException(400, "Format " + key + " tidak valid.");
+    return value.asText();
+  }
+
+  private Set<String> indicators(JsonNode data) {
+    JsonNode values = data.get("indicators");
+    if (values == null) return Set.of();
+    if (!values.isArray() || values.size() > 6)
+      throw new ApiException(400, "Daftar indikator tidak valid.");
+    Set<String> selected = new LinkedHashSet<>();
+    for (JsonNode value : values) selected.add(value.asText());
+    return selected;
   }
 
   private void signIn(

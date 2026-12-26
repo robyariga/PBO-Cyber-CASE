@@ -1,39 +1,134 @@
 package id.cybercase.domain;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 public final class FileEvidence extends Evidence {
-  private final boolean hashMatches;
-  private final String signature;
+  private static final String HEX = "[0-9a-fA-F]{64}";
+  private static final Set<String> EXECUTABLE = Set.of(".exe", ".bat", ".ps1");
+  private final String fileName, extension, signature, actual, baseline;
+  private final Boolean hashMatches;
 
+  /** Baca label pada salinan seed lama tanpa mengubah konten MariaDB. */
   public FileEvidence(
-      String id,
-      String title,
-      String source,
-      String raw,
-      String station,
-      boolean matches,
-      String signature) {
+      String id, String title, String source, String raw, String station,
+      Boolean matches, String signature) {
     super(id, title, source, raw, station);
-    hashMatches = matches;
+    String name = extract(raw, "^Name:\\h*(.+)$");
+    fileName = name != null ? name : extract(source, "^([^/]+\\.txt)\\h*/");
+    extension = extensionOf(fileName);
+    this.signature = signature == null || signature.isBlank() ? extract(raw, "^Header:\\h*(.+)$") : signature;
+    actual = extract(raw, "^SHA-256 aktual:\\s*(" + HEX + ")\\h*$");
+    baseline = extract(raw, "^SHA-256 baseline(?: vendor)?:\\s*(" + HEX + ")\\h*$");
+    String flag = extract(raw, "^Hash match:\\h*(TRUE|FALSE)\\b");
+    if (matches == null && flag != null) matches = Boolean.valueOf(flag);
+    hashMatches = compare(actual, baseline, matches);
+  }
+
+  private FileEvidence(String id, String name, String signature, String actual, String baseline) {
+    super(id, name, "Meja Berkas / latihan",
+        "Name: " + name + "\nHeader: " + display(signature) + "\nSHA-256 aktual: "
+            + display(actual) + "\nSHA-256 baseline: " + display(baseline), "files");
+    fileName = name;
+    extension = extensionOf(name);
     this.signature = signature;
+    this.actual = actual;
+    this.baseline = baseline;
+    hashMatches = compare(actual, baseline, null);
+  }
+
+  public static FileEvidence practice(String id, String name, String signature, String actual, String baseline) {
+    if (name == null || name.isBlank() || name.length() > 255 || name.matches("(?s).*\\p{Cntrl}.*"))
+      throw new IllegalArgumentException("Nama berkas wajib diisi dalam satu baris (maksimal 255 karakter).");
+    if (signature != null && (signature.length() > 120 || signature.matches("(?s).*\\p{Cntrl}.*")))
+      throw new IllegalArgumentException("Signature harus satu baris (maksimal 120 karakter).");
+    return new FileEvidence(id, name.strip(), signature == null || signature.isBlank() ? null : signature.strip(),
+        hash(actual, "aktual"), hash(baseline, "baseline"));
+  }
+
+  private static String hash(String value, String label) {
+    if (value == null || value.isEmpty()) return null;
+    if (!value.matches(HEX))
+      throw new IllegalArgumentException("SHA-256 " + label + " harus tepat 64 karakter heksadesimal.");
+    return value;
+  }
+
+  private static String extract(String text, String regex) {
+    var match = Pattern.compile(regex, Pattern.MULTILINE).matcher(text);
+    return match.find() ? match.group(1).strip() : null;
+  }
+
+  private static String extensionOf(String name) {
+    if (name == null) return null;
+    int dot = name.lastIndexOf('.');
+    return dot < 0 || dot == name.length() - 1 ? "" : name.substring(dot).toLowerCase(Locale.ROOT);
+  }
+
+  private static Boolean compare(String actual, String baseline, Boolean legacy) {
+    if (actual == null || baseline == null) return legacy;
+    return actual.equalsIgnoreCase(baseline);
+  }
+
+  private static String display(String value) {
+    return value == null ? "—" : value;
+  }
+
+  private String comparison() {
+    return hashMatches == null ? "belum dapat dibandingkan" : hashMatches ? "cocok" : "berbeda";
+  }
+
+  @Override
+  public Map<String, String> getMetadata() {
+    Map<String, String> fields = new LinkedHashMap<>();
+    fields.put("Nama berkas", fileName);
+    fields.put("Ekstensi akhir", "".equals(extension) ? "tanpa ekstensi" : extension);
+    fields.put("Signature", signature);
+    fields.put("SHA-256 aktual", actual);
+    fields.put("SHA-256 baseline", baseline);
+    fields.put("Perbandingan hash", comparison());
+    return fields;
   }
 
   @Override
   public String getSummary() {
-    return getTitle() + " / signature " + signature;
+    return (fileName == null ? getTitle() : fileName)
+        + " / signature " + display(signature) + " / hash " + comparison();
+  }
+
+  private String signatureType() {
+    if (signature == null) return "";
+    String header = signature.toUpperCase(Locale.ROOT);
+    if (header.startsWith("PE32") || header.matches(".*\\bMZ\\b.*") || header.startsWith("4D 5A")) return ".exe";
+    if (header.startsWith("PDF") || header.startsWith("%PDF")) return ".pdf";
+    if (header.startsWith("PNG")) return ".png";
+    return "";
   }
 
   @Override
   public List<Finding> analyze() {
-    return List.of(
-        finding(
-            "Integritas file",
-            !hashMatches ? Severity.HIGH : Severity.LOW,
-            !hashMatches
-                ? "Hash file berbeda dari baseline. Signature "
-                    + signature
-                    + " perlu ditinjau bersama metadata dan log eksekusi."
-                : "Hash cocok dengan baseline terverifikasi. Signature: " + signature + "."));
+    String type = signatureType();
+    boolean executable = extension != null && EXECUTABLE.contains(extension);
+    boolean mismatch = extension != null && !extension.isEmpty() && !type.isEmpty() && !type.equals(extension);
+    Severity severity = Boolean.FALSE.equals(hashMatches) ? Severity.HIGH
+        : executable || mismatch ? Severity.MEDIUM : Severity.LOW;
+    String text = getSummary() + ". ";
+    if (Boolean.FALSE.equals(hashMatches)) text += "Isi berkas berbeda dari baseline. ";
+    if (mismatch) text += "Signature mengarah ke " + type + ", tidak sesuai ekstensi " + extension + ". ";
+    if (executable) {
+      text += "Ekstensi akhir " + extension + " dapat dijalankan. ";
+      if (fileName.toLowerCase(Locale.ROOT).endsWith(".pdf" + extension))
+        text += "Bagian .pdf pada nama ganda dapat menyamarkan tipe berkas. ";
+    }
+    if (executable || mismatch || Boolean.FALSE.equals(hashMatches))
+      text += "Metadata integritas belum membuktikan eksekusi. Periksa jejak proses di Terminal Log.";
+    else if (hashMatches == null)
+      text += "Lengkapi kedua SHA-256 untuk menilai integritas berkas.";
+    else
+      text += "Hash sesuai baseline. Periksa isi dan sumber berkas untuk menilai konteksnya.";
+    return List.of(finding("Integritas file", severity, text));
   }
 }
