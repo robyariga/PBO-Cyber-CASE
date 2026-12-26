@@ -25,6 +25,12 @@ import java.util.Set;
 public final class MariaDBCaseRepository implements CaseRepository {
   private final ThreadLocal<Connection> currentTransaction = new ThreadLocal<>();
 
+  // SHA-256 konten bawaan versi 18e8d32. Jangan timpa skenario yang sudah disunting.
+  private static final Set<String> ORIGINAL_CASES = Set.of(
+      "fa8065c5b02081770a0d6e5f4e24c70d726213a5c2e5fcdfd77cc296a2a8d991",
+      "f70f3a146b0c6b41277bc04190cecafafebdc73420487e89b8590cf5efeace40",
+      "3f498da14fe4a5a2c2f99e3887f9f024c8fd57e62097e20f9c877e1a199ee4ab");
+
   public void seedCases() {
     transaction(() -> {
       for (JsonNode content : Json.read(resource("/database/seed.json"))) {
@@ -41,7 +47,15 @@ public final class MariaDBCaseRepository implements CaseRepository {
 
   @Override
   public List<String> listCaseContents() {
-    return query("SELECT content_json FROM cases ORDER BY sort_order", row -> row.getString(1));
+    // Gunakan naskah baru saat memuat kasus bawaan lama tanpa mengubah data di MariaDB.
+    Map<String, String> defaults = new LinkedHashMap<>();
+    for (JsonNode content : Json.read(resource("/database/seed.json"))) {
+      defaults.put(content.path("id").asText(), content.toString());
+    }
+    return query("SELECT id,content_json,SHA2(content_json,256) FROM cases ORDER BY sort_order",
+        row -> ORIGINAL_CASES.contains(row.getString(3))
+            ? defaults.getOrDefault(row.getString(1), row.getString(2))
+            : row.getString(2));
   }
 
   @Override

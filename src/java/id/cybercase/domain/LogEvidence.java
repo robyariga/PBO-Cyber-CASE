@@ -52,7 +52,7 @@ public final class LogEvidence extends Evidence {
     }
     String prefix = simulationIp == null ? "" : "IP " + simulationIp + " / ";
     return prefix + failedAttempts + " login gagal. "
-        + (successfulLogin ? "Ada login berhasil sesudahnya." : "Tidak ada login berhasil sesudahnya.");
+        + (successfulLogin ? "Pengguna kemudian berhasil masuk." : "Tidak ada login yang berhasil setelah itu.");
   }
 
   @Override
@@ -62,18 +62,18 @@ public final class LogEvidence extends Evidence {
           finding(
               "Autentikasi",
               Severity.HIGH,
-              "Banyak login gagal disusul login berhasil dari sumber yang sama: indikasi kompromi"
-                  + " akun."));
+              "Setelah beberapa kali gagal, seseorang berhasil masuk dari alamat IP yang sama."
+                  + " Periksa apakah pemilik akun mengenali aktivitas ini."));
     if (failedAttempts >= LOGIN_THRESHOLD)
       return List.of(
           finding(
               "Autentikasi",
               Severity.MEDIUM,
-              "Percobaan berulang terdeteksi, tetapi belum ada bukti login berhasil."));
+              "Ada beberapa percobaan masuk yang gagal. Log ini belum menunjukkan bahwa seseorang berhasil masuk."));
     if (simulationIp != null) {
       return List.of(finding("Autentikasi", Severity.LOW,
-          "Jumlah kegagalan di bawah ambang " + LOGIN_THRESHOLD
-              + ". Periksa konteks lain sebelum menyimpulkan aktivitas ini aman."));
+          "Jumlah percobaan yang gagal masih di bawah batas peringatan (" + LOGIN_THRESHOLD
+              + " kali). Periksa juga waktu dan asal koneksi."));
     }
     String raw = getRaw().toLowerCase(java.util.Locale.ROOT);
     if (raw.contains("powershell") && raw.contains("encodedcommand"))
@@ -81,24 +81,23 @@ public final class LogEvidence extends Evidence {
           finding(
               "Eksekusi proses",
               Severity.HIGH,
-              "File invoice.pdf.exe menjalankan PowerShell dengan perintah encoded dan menulis file"
-                  + " sementara. Korelasikan parent process dengan signature file dan koneksi"
-                  + " jaringan."));
+              "Berkas invoice.pdf.exe menjalankan PowerShell. PowerShell lalu menulis berkas sementara."
+                  + " Bandingkan ID proses induk (parent process) pada log ini dengan ID yang tercatat"
+                  + " di Terminal Jaringan."));
     if (raw.contains("read /arsip"))
       return List.of(
           finding(
               "Akses arsip",
               Severity.MEDIUM,
-              "Sesi S-402 membaca arsip keuangan dari 203.0.113.45. Cocokkan identitas sesi dengan"
-                  + " login dan izin akses; tidak adanya login gagal pada audit ini tidak berarti"
-                  + " akses sah."));
+              "Sesi S-402 dari 203.0.113.45 digunakan untuk membaca arsip keuangan."
+                  + " Cocokkan ID sesi dengan log autentikasi, lalu periksa jadwal dan izin akses pemilik akun."));
     if (raw.contains("encrypted") && raw.contains("unavailable"))
       return List.of(
           finding(
               "Batas visibilitas",
               Severity.MEDIUM,
-              "Proxy hanya merekam metadata koneksi TLS; payload terenkripsi tidak tersedia."
-                  + " Sertifikat self-signed dan volume transfer belum membuktikan isi data."));
+              "Log proxy mencatat koneksi TLS. Isi transfer terenkripsi sehingga tidak terlihat."
+                  + " Jenis sertifikat dan ukuran transfer belum membuktikan data apa yang dikirim."));
     return List.of(
         finding(
             "Konteks log",

@@ -1,5 +1,6 @@
 package id.cybercase.service;
 
+import id.cybercase.domain.Finding;
 import id.cybercase.domain.InvestigationReport;
 import id.cybercase.domain.Investigator;
 import id.cybercase.infra.CaseRepository;
@@ -21,6 +22,7 @@ public final class ReportService {
             .orElseThrow(() -> new ApiException(404, "Laporan tidak ditemukan."));
     return repository
         .findReport(id)
+        .map(ReportService::formatStoredFindings)
         .orElseGet(
             () ->
                 new InvestigationReport(loader.load(run, investigator))
@@ -32,6 +34,15 @@ public final class ReportService {
                     + "\nSelesai (UTC): "
                     + run.getCompletedAt()
                     + "\n");
+  }
+
+  static String formatStoredFindings(String report) {
+    int start = report.indexOf("\n\nTEMUAN\n");
+    int end = report.indexOf("\nKeputusan: ", start);
+    if (start < 0 || end < 0) return report;
+    return report.substring(0, start)
+        + Finding.formatLegacyText(report.substring(start, end))
+        + report.substring(end);
   }
 
   void saveSnapshot(Investigator investigator, long runId) {

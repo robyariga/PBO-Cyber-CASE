@@ -69,3 +69,24 @@ input,textarea,select{background:#101a2b;border-color:#536782;color:#f5f8ff}inpu
 .citation small{display:block;color:#cad8e8;font-size:12px;line-height:1.5;margin-top:5px}
 .citation span{color:var(--mint)}
 @media(max-width:520px){.metadata{grid-template-columns:1fr}.evidence-item{gap:9px;padding:12px}.evidence-item .evidence-icon{display:none}}
+.case-description,.objective,.quest-line{font-size:12px;line-height:1.55}
+.objective{align-items:flex-start;margin-bottom:11px}
+.objective.done{color:#9cc5bd}
+.guide-steps{padding-left:1.5em}
+.guide-steps li{padding-left:4px;margin-bottom:10px}
+.guide-steps strong,#modalContent h3{color:var(--text)}
+#modalContent h3{font-size:15px;margin:0 0 10px}
+.find-card strong,.source-label{font-size:11px;letter-spacing:.4px}
+.find-card p,.info-strip,.mission-card p{font-size:13px;line-height:1.65}
+.dialogue{max-height:95%;overflow:auto}
+.auth-screen{max-height:94vh;overflow:auto}
+@media(max-width:520px){
+ .dialogue{font-size:12px;line-height:1.5}
+ .dialogue-name{letter-spacing:.5px}
+ .history-row{flex-wrap:wrap;gap:8px}
+ .modal-actions .button,.notebook-tabs button{font-size:12px}
+ .notebook-tabs{gap:6px}
+ .notebook-tabs button{padding:7px 9px}
+ .citation{align-items:flex-start}
+ .citation input{margin-top:3px}
+}

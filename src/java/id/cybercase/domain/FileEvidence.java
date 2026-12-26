@@ -116,19 +116,19 @@ public final class FileEvidence extends Evidence {
     Severity severity = Boolean.FALSE.equals(hashMatches) ? Severity.HIGH
         : executable || mismatch ? Severity.MEDIUM : Severity.LOW;
     String text = getSummary() + ". ";
-    if (Boolean.FALSE.equals(hashMatches)) text += "Isi berkas berbeda dari baseline. ";
-    if (mismatch) text += "Signature mengarah ke " + type + ", tidak sesuai ekstensi " + extension + ". ";
+    if (Boolean.FALSE.equals(hashMatches)) text += "Isi berkas berbeda dari salinan acuan. ";
+    if (mismatch) text += "Penanda format menunjukkan " + type + ", tidak sesuai dengan ekstensi " + extension + ". ";
     if (executable) {
-      text += "Ekstensi akhir " + extension + " dapat dijalankan. ";
+      text += "Berkas dengan ekstensi " + extension + " dapat menjalankan perintah. ";
       if (fileName.toLowerCase(Locale.ROOT).endsWith(".pdf" + extension))
-        text += "Bagian .pdf pada nama ganda dapat menyamarkan tipe berkas. ";
+        text += "Bagian .pdf pada nama berkas bisa membuatnya terlihat seperti dokumen PDF. ";
     }
     if (executable || mismatch || Boolean.FALSE.equals(hashMatches))
-      text += "Metadata integritas belum membuktikan eksekusi. Periksa jejak proses di Terminal Log.";
+      text += "Pemeriksaan berkas saja belum membuktikan eksekusi. Periksa riwayat proses di Terminal Log.";
     else if (hashMatches == null)
-      text += "Lengkapi kedua SHA-256 untuk menilai integritas berkas.";
+      text += "Masukkan kedua hash SHA-256 untuk membandingkan isi berkas.";
     else
-      text += "Hash sesuai baseline. Periksa isi dan sumber berkas untuk menilai konteksnya.";
+      text += "Hash cocok dengan salinan acuan. Periksa juga sumber berkas dan kaitannya dengan kasus.";
     return List.of(finding("Integritas file", severity, text));
   }
 }

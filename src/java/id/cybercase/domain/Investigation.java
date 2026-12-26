@@ -54,10 +54,15 @@ public final class Investigation {
       if (value == null) throw new IllegalArgumentException("Indikator tidak tersedia pada bukti ini.");
       marked.add(key + ": " + value);
     }
+    String details = switch (marked.size()) {
+      case 0 -> "";
+      case 1 -> "\nDitandai: " + marked.get(0);
+      default -> "\nDitandai:\n• " + String.join("\n• ", marked);
+    };
     for (Finding finding : evidence.analyze()) {
       if (marked.isEmpty()) addFinding(finding);
       else addFinding(new Finding(finding.getId(), finding.getEvidenceId(), finding.getCategory(),
-          finding.getSeverity(), finding.getExplanation() + "\nDitandai: " + String.join("; ", marked)));
+          finding.getSeverity(), finding.getExplanation() + details));
     }
   }
 

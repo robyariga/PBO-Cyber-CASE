@@ -118,11 +118,11 @@ public final class NetworkEvidence extends Evidence {
     Severity severity = unregistered && large ? Severity.HIGH
         : unregistered || reviewPort ? Severity.MEDIUM : Severity.LOW;
     String text = getSummary() + ". ";
-    if (large) text += "Volume melampaui 100.000.000 byte. ";
-    if (unregistered) text += "Tujuan perlu diverifikasi terhadap daftar izin. ";
-    if (reviewPort) text += "Port 4444 ditandai oleh aturan latihan; verifikasi layanan yang diizinkan. ";
-    if (Boolean.FALSE.equals(payloadAvailable)) text += "Payload tidak tersedia. ";
-    text += "Metadata saja belum membuktikan isi transfer atau kebocoran. Periksa izin dan log proxy.";
+    if (large) text += "Jumlah data yang dikirim melebihi 100 MB. ";
+    if (unregistered) text += "Periksa apakah ada izin khusus untuk tujuan ini. ";
+    if (reviewPort) text += "Port 4444 perlu diperiksa. Pastikan layanan yang memakai port ini diizinkan. ";
+    if (Boolean.FALSE.equals(payloadAvailable)) text += "Isi transfer (payload) tidak terekam. ";
+    text += "Informasi koneksi saja belum membuktikan adanya kebocoran data.";
     return List.of(finding("Lalu lintas jaringan", severity, text));
   }
 }

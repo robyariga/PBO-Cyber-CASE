@@ -18,16 +18,16 @@ public final class AuthService {
 
   public Investigator register(String username, String display, String password) {
     if (!username.matches("[A-Za-z0-9_]{3,24}"))
-      throw new ApiException(400, "Username harus 3–24 huruf, angka, atau underscore.");
+      throw new ApiException(400, "Masukkan nama pengguna sepanjang 3–24 karakter. Gunakan huruf A–Z, angka, atau garis bawah (_).");
     if (display.isBlank() || display.length() > 40)
       throw new ApiException(400, "Nama investigator harus 1–40 karakter.");
     if (password.length() < 8 || password.length() > 128)
-      throw new ApiException(400, "Password harus 8–128 karakter.");
+      throw new ApiException(400, "Kata sandi harus terdiri dari 8–128 karakter.");
     String hash = hashPassword(password);
     return db.transaction(
         () -> {
           if (db.findCredentials(username).isPresent())
-            throw new ApiException(409, "Username sudah dipakai.");
+            throw new ApiException(409, "Nama pengguna ini sudah dipakai. Pilih nama lain atau masuk ke akunmu.");
           return db.createInvestigator(username, display, hash);
         });
   }
@@ -40,7 +40,7 @@ public final class AuthService {
             .map(CaseRepository.Credentials::getPasswordHash)
             .orElse("210000:AAAAAAAAAAAAAAAAAAAAAA==:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
     if (!verify(password, stored) || account.isEmpty())
-      throw new ApiException(401, "Username atau password salah.");
+      throw new ApiException(401, "Nama pengguna atau kata sandi salah. Periksa kembali keduanya.");
     return account.orElseThrow().getInvestigator();
   }
 
@@ -56,9 +56,9 @@ public final class AuthService {
 
   public Investigator require(String token) {
     if (token == null || token.length() > 200)
-      throw new ApiException(401, "Silakan login terlebih dahulu.");
+      throw new ApiException(401, "Silakan masuk terlebih dahulu.");
     return db.findSessionInvestigator(digest(token), System.currentTimeMillis())
-        .orElseThrow(() -> new ApiException(401, "Sesi berakhir. Silakan login kembali."));
+        .orElseThrow(() -> new ApiException(401, "Sesimu berakhir. Silakan masuk kembali."));
   }
 
   public void logout(String token) {

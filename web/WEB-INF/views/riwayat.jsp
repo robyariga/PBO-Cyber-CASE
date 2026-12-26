@@ -29,7 +29,7 @@
     <main class="workspace">
         <div class="page-heading"><h1>Riwayat Investigasi</h1></div>
         <% if (riwayat.isEmpty()) { %>
-            <p class="empty-state">Belum ada investigasi selesai.</p>
+            <p class="empty-state">Selesaikan satu kasus untuk melihat dan mengunduh laporannya di sini.</p>
         <% } else { %>
             <% for (RunSummary run : riwayat) { %>
             <div class="history-row">
@@ -38,7 +38,7 @@
                     <strong><%= escapeHtml(kasus.get(run.getCaseId()).getTitle()) %></strong>
                     <small><%= escapeHtml(run.getCompletedAt()) %> UTC · Skor <%= run.getScore() %>/100</small>
                 </div>
-                <a class="button secondary" href="<%= context %>/api/report?id=<%= run.getId() %>" download>Laporan TXT ↓</a>
+                <a class="button secondary" href="<%= context %>/api/report?id=<%= run.getId() %>" download>Unduh laporan TXT ↓</a>
             </div>
             <% } %>
         <% } %>

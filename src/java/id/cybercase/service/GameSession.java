@@ -154,9 +154,9 @@ public final class GameSession {
           "dialog",
           "Untuk kasus ini, temui "
               + switch (c.getNpc()) {
-                case "raka" -> "Raka di area briefing.";
-                case "naya" -> "Naya di ruang server.";
-                default -> "Sari di laboratorium.";
+                  case "raka" -> "Raka di dekat rak server di sebelah kiri kantor.";
+                  case "naya" -> "Naya di sebelah kanan Terminal Jaringan.";
+                  default -> "Sari di tengah kantor, dekat Meja Berkas.";
               },
           "state",
           state(u));

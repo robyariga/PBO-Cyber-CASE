@@ -18,7 +18,23 @@ public final class Finding {
     this.evidenceId = evidenceId;
     this.category = category;
     this.severity = severity;
-    this.explanation = explanation;
+    this.explanation = formatLegacyText(explanation);
+  }
+
+  /** Format temuan lama saat dibaca tanpa menulis ulang arsip investigasi. */
+  public static String formatLegacyText(String text) {
+    if (text == null || !text.contains(";")) return text;
+    String updated = text
+        .replace("izin akses; tidak adanya", "izin akses. Tidak adanya")
+        .replace("metadata koneksi TLS; payload", "metadata koneksi TLS. Payload")
+        .replace("aturan latihan; verifikasi", "aturan latihan. Verifikasi");
+    String[] lines = updated.split("\n", -1);
+    for (int i = 0; i < lines.length; i++) {
+      if (lines[i].startsWith("Ditandai: ") && lines[i].contains("; ")) {
+        lines[i] = "Ditandai:\n• " + lines[i].substring("Ditandai: ".length()).replace("; ", "\n• ");
+      }
+    }
+    return String.join("\n", lines);
   }
 
   public String getId() {

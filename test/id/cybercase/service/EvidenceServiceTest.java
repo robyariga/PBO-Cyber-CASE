@@ -155,14 +155,49 @@ public class EvidenceServiceTest {
   }
 
   @Test
+  public void legacyReportFormatsOnlyGeneratedFindings() {
+    String old = "Proxy hanya merekam metadata koneksi TLS; payload terenkripsi tidak tersedia."
+        + "\nDitandai: Byte terkirim: 840000000; Payload: tidak tersedia";
+    String expected = "Proxy hanya merekam metadata koneksi TLS. Payload terenkripsi tidak tersedia."
+        + "\nDitandai:\n• Byte terkirim: 840000000\n• Payload: tidak tersedia";
+    assertEquals(expected, new Finding("id", "net-flow", "Jaringan", Severity.HIGH, old).getExplanation());
+    String header = "Investigator: Nama; Contoh\n\nTEMUAN\n- [net-flow] HIGH · ";
+    String footer = "\n\nKeputusan: SUSPICIOUS\nAlasan: Isi belum diketahui; cek izin."
+        + "\nCatatan investigator: \nDitandai: satu; dua\n";
+    String formatted = ReportService.formatStoredFindings(header + old + footer);
+    assertEquals(header + expected + footer, formatted);
+    assertEquals(formatted, ReportService.formatStoredFindings(formatted));
+  }
+
+  @Test
+  public void markedDetailsUseSeparateLinesInJournalAndReport() {
+    Investigation inv = new Investigation(1, lab.getPractice(), new Investigator(17, "tester", "Tester"));
+    inv.analyzeEvidence(network("443", "4096", true), Set.of("Byte terkirim", "Status tujuan"));
+    String text = inv.getFindings().get(0).getExplanation();
+    assertFalse(text.contains(";"));
+    assertTrue(text.contains("\nDitandai:\n• "));
+    assertTrue(text.contains("\n• Byte terkirim: 4096"));
+    assertTrue(text.contains("\n• Status tujuan: "));
+    assertTrue(new InvestigationReport(inv).toPlainText("SUSPICIOUS", "Contoh", 80).contains(text));
+  }
+
+  @Test
   public void seedMetadataAndCitationsSurviveInspection() throws IOException {
     List<String> rows = new ArrayList<>();
     try (var stream = getClass().getResourceAsStream("/database/seed.json")) {
-      for (var row : Json.read(new String(stream.readAllBytes(), StandardCharsets.UTF_8)))
+      for (var row : Json.read(new String(stream.readAllBytes(), StandardCharsets.UTF_8))) {
+        assertFalse(row.path("id").asText(), row.toString().contains(";"));
         rows.add(row.toString());
+      }
     }
     CaseService cases = new CaseService(rows);
     assertEquals(3, cases.list().size());
+    for (CaseFile scenario : cases.list()) {
+      for (Evidence item : scenario.getEvidences()) {
+        assertFalse(item.getSummary().contains(";"));
+        assertFalse(finding(item).getExplanation().contains(";"));
+      }
+    }
     CaseFile c = cases.get("case-2");
     Evidence net = c.evidence("net-flow");
     assertTrue(net.getSummary().contains("10.0.0.7 → 198.51.100.77:443 / 840000000"));

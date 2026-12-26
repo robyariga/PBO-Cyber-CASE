@@ -3,7 +3,7 @@ const appUrl = new URL('./', import.meta.url);
 const visualTheme=document.createElement('link');
 visualTheme.rel='stylesheet';visualTheme.href=new URL('style25.css', appUrl).href;document.head.appendChild(visualTheme);
 const shiftLabel=document.querySelector('.scene-tag span');
-if(shiftLabel)shiftLabel.textContent=new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'short'}).format(new Date()).toUpperCase()+' · SHIFT AKTIF';
+if(shiftLabel)shiftLabel.textContent=new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'short'}).format(new Date()).toUpperCase();
 document.querySelector('.scene-card').append(document.querySelector('.mobile-controls'));
 const $=id=>document.getElementById(id);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,7 +14,7 @@ const grades=['Kadet','Analis junior','Analis forensik','Investigator utama'];
 const mapCard=document.createElement('div');mapCard.className='map-card';
 const mapHeading=document.createElement('div');mapHeading.className='map-heading';
 const mapTitle=document.createElement('span');mapTitle.textContent='PETA KANTOR';
-const mapNorth=document.createElement('span');mapNorth.textContent='N ↑';
+const mapNorth=document.createElement('span');mapNorth.textContent='UTARA ↑';
 mapHeading.append(mapTitle,mapNorth);
 const miniMap=document.createElement('canvas');miniMap.width=220;miniMap.height=76;miniMap.className='mini-map';miniMap.setAttribute('aria-hidden','true');
 mapCard.append(mapHeading,miniMap);document.querySelector('.case-sidebar').prepend(mapCard);
@@ -29,20 +29,68 @@ function drawMinimap(player){
 }
 function beep(freq=440){if(!sound)return;try{audio??=new AudioContext();audio.resume();const osc=audio.createOscillator(),gain=audio.createGain();osc.type='sine';osc.frequency.value=freq;gain.gain.setValueAtTime(.025,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.1);osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(audio.currentTime+.11);}catch{}}
 function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4400);}
-async function api(path,data){let response;try{response=await fetch(new URL('api/'+path, appUrl),{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});}catch{throw Error('Server tidak terhubung. Pastikan terminal CyberCase masih berjalan.');}let value;try{value=await response.json();}catch{throw Error('Respons server tidak dapat dibaca.');}if(!response.ok){if(response.status===401&&state){state=null;world.enabled=false;closeModal();closeDialogue();$('authScreen').hidden=false;}$('saveStatus').textContent=response.status>=500?'Gagal menyimpan · coba lagi':'Progres tersimpan otomatis';throw Error(value.error||'Permintaan gagal.');}return value;}
+async function api(path,data){
+ let response;
+ try{
+  response=await fetch(new URL('api/'+path,appUrl),{
+   method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json'},
+   body:data===undefined?undefined:JSON.stringify(data)
+  });
+ }catch{throw Error('Tidak dapat terhubung ke CyberCase. Periksa koneksi dan pastikan server aktif.');}
+ let value;
+ try{value=await response.json();}catch{throw Error('Respons server tidak dapat dibaca. Muat ulang halaman.');}
+ if(!response.ok){
+  if(response.status===401&&state){state=null;world.enabled=false;closeModal();closeDialogue();$('authScreen').hidden=false;}
+  if(response.status>=500)$('saveStatus').textContent='Server bermasalah. Coba lagi.';
+  const error=new Error(value.error||'Permintaan gagal. Coba lagi.');
+  error.status=response.status;
+  throw error;
+ }
+ return value;
+}
 async function action(button,fn){if(button?.disabled)return;if(button)button.disabled=true;try{await fn();beep();}catch(e){toast(e.message);}finally{if(button?.isConnected)button.disabled=false;}}
 const world=new World($('world'),{interact:o=>action(null,()=>interact(o)),blocked:()=>modalOpen||dialogueOpen||!$('authScreen').hidden,hint:o=>{const h=$('interactHint');h.hidden=!o||modalOpen||dialogueOpen;if(o)h.querySelector('span').textContent=o.name;},move:p=>{drawMinimap(p);const x=Math.round(p.x),y=Math.round(p.y);$('coords').textContent=x+' : '+y;lastSaved=Date.now();$('saveStatus').textContent='Menyimpan posisi…';clearTimeout(saveTimer);saveTimer=setTimeout(savePosition,900);},room:name=>$('roomName').textContent=name,toast});
 drawMinimap(world.player);
 async function savePosition(){if(!state)return;try{await api('position',{x:world.player.x,y:world.player.y});$('saveStatus').textContent='Progres tersimpan otomatis';lastSaved=0;}catch(e){$('saveStatus').textContent='Posisi belum tersimpan · koneksi terputus';}}
 setInterval(()=>{if(state&&lastSaved&&Date.now()-lastSaved>5000)savePosition();},5000);
 function setState(s,initial=false){state=s;world.enabled=true;world.quest=s.active;$('authScreen').hidden=true;$('playerName').textContent=s.user.displayName;const lv=s.progress.level;$('playerRank').textContent='LV. '+String(lv).padStart(2,'0')+' · '+(grades[Math.min(lv-1,3)]);$('levelLabel').textContent='LV. '+String(lv).padStart(2,'0');$('xpLabel').textContent=s.progress.xp%500+' / 500 XP · '+s.progress.xp+' total';$('xpFill').style.width=(s.progress.xp%500)/5+'%';$('journalCount').textContent=s.active?.analyzedCount??s.history.length;if(initial){world.setPosition(s.position.x,s.position.y);drawMinimap(world.player);$('coords').textContent=Math.round(world.player.x)+' : '+Math.round(world.player.y);}renderQuest();}
-function renderQuest(){const a=state.active;let html;
-if(!a){const next=state.cases.find(c=>c.unlocked&&c.bestScore<70);html='<p class="case-code">'+(next?'MENUNGGU PENUGASAN':'SEMUA KASUS TUNTAS')+'</p><h2>'+(next?'Jejak berikutnya<br>menantimu.':'Kebenaran<br>terungkap.')+'</h2><p class="case-description">'+(next?'Temui papan misi di dinding belakang untuk menerima kasus. Setiap bukti membawa potongan cerita baru.':'Tiga kasus sudah kamu selesaikan. Kunjungi jurnal untuk mengunduh laporan atau ulangi kasus demi memperbaiki skor.')+'</p><div class="objective-label">LANGKAH SELANJUTNYA</div><div class="objective"><i>1</i><span>Buka papan misi</span></div><div class="objective"><i>2</i><span>Terima berkas investigasi</span></div><div class="quest-line">◆ Petunjuk: klik papan bukti di dinding kanan atas.</div>';}
-else{const c=state.cases.find(c=>c.id===a.caseId),count=a.analyzedCount;html='<p class="case-code">'+escape(c.subtitle)+'</p><h2>'+escape(a.title)+'</h2><p class="case-description">'+escape(c.description)+'</p><div class="objective-label">OBJEKTIF AKTIF</div>'+objective(true,'Terima briefing kasus')+objective(a.interviewed,'Wawancarai '+a.npc[0].toUpperCase()+a.npc.slice(1))+a.evidences.map(e=>objective(e.analyzed,'Analisis '+e.title)).join('')+objective(false,'Kirim keputusan & alasan')+'<div class="quest-line">◆ '+(count<a.evidences.length?'Bukti tersebar di tiga workstation.':'Semua bukti dianalisis. Bawa kesimpulan ke meja keputusan.')+'</div>';}
-$('questPanel').innerHTML=html;}
+function renderQuest(){
+ const a=state.active,panel=$('questPanel');
+ if(!a){
+  const next=state.cases.find(c=>c.unlocked&&c.bestScore<70);
+  panel.innerHTML=next?`
+   <p class="case-code">KASUS ${next.order} · TERSEDIA</p><h2>${escape(next.title)}</h2>
+   <p class="case-description">${escape(next.description)}</p>
+   <div class="objective-label">CARA MEMULAI</div>
+   <div class="objective"><i>1</i><span>Buka Papan misi di bawah ini.</span></div>
+   <div class="objective"><i>2</i><span>Pilih kasus ${next.order}, lalu klik ${next.bestScore?'Ulangi kasus':'Terima kasus'}.</span></div>
+   <div class="quest-line">Mau berlatih dulu? Klik salah satu terminal atau Meja Berkas.</div>`:`
+   <p class="case-code">SEMUA KASUS SELESAI</p><h2>Investigasi tuntas</h2>
+   <p class="case-description">Buka Jurnal kasus, lalu pilih Riwayat &amp; laporan untuk mengunduh hasil investigasimu.</p>
+   <div class="quest-line">Untuk memperbaiki skor, buka Papan misi dan pilih Ulangi kasus.</div>`;
+  return;
+ }
+ const c=state.cases.find(c=>c.id===a.caseId),npc=names[a.npc].split(' · ')[0];
+ const next=a.evidences.find(e=>!e.analyzed);
+ const tip=next?`Buka ${stations[next.station]} dan periksa “${next.title}”.`
+   :!a.interviewed?`Semua bukti sudah dianalisis. Temui ${npc} untuk melengkapi informasi.`
+   :'Tinjau temuan di jurnal, lalu kirim keputusan di meja tengah.';
+ panel.innerHTML=`<p class="case-code">${escape(c.subtitle)}</p><h2>${escape(a.title)}</h2>
+   <p class="case-description">${escape(c.description)}</p>
+   <div class="objective-label">BUKTI DIANALISIS: ${a.analyzedCount} / ${a.evidences.length}</div>
+   ${objective(a.interviewed,'Wawancarai '+npc)}
+   ${a.evidences.map(e=>objective(e.analyzed,stations[e.station]+': '+e.title)).join('')}
+   ${objective(false,'Kirim keputusan dan alasan')}
+   <div class="quest-line">${escape(tip)}</div>`;
+}
 function objective(done,text){return '<div class="objective '+(done?'done':'')+'"><i>'+(done?'✓':'')+'</i><span>'+escape(text)+'</span></div>';}
-function modal(title,eyebrow,html,wide=false){closeDialogue();world.stop();lastFocus=document.activeElement;modalOpen=true;$('interactHint').hidden=true;$('modalTitle').textContent=title;$('modalEyebrow').textContent=eyebrow;$('modalContent').innerHTML=html;$('modal').classList.toggle('wide',wide);$('modalBackdrop').hidden=false;$('closeModal').focus();}
-function closeModal(){modalOpen=false;$('modalBackdrop').hidden=true;if(lastFocus?.isConnected)lastFocus.focus();else $('world').focus();}
+function modal(title,eyebrow,html,wide=false){closeDialogue();world.stop();lastFocus=document.activeElement;modalOpen=true;$('interactHint').hidden=true;$('modalTitle').textContent=title;$('modalEyebrow').textContent=eyebrow;$('modalContent').innerHTML=html;$('modal').classList.toggle('wide',wide);$('modalBackdrop').hidden=false;$('modal').scrollTop=0;$('closeModal').focus();}
+function closeModal(){
+ modalOpen=false;
+ $('modalBackdrop').hidden=true;
+ $('toast').hidden=true;
+ if(lastFocus?.isConnected)lastFocus.focus();else $('world').focus();
+}
 function closeDialogue(){dialogueOpen=false;$('dialogue').hidden=true;world.stop();}
 $('closeModal').onclick=closeModal;
 $('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal();});
@@ -54,26 +102,55 @@ $('helpBtn').onclick=()=>help();
 $('profileBtn').onclick=()=>state&&profile();
 $('mobileInteract').onclick=()=>dialogueOpen?closeDialogue():world.interact();
 $('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent='♫ '+(sound?'ON':'OFF');$('soundBtn').setAttribute('aria-label',sound?'Matikan suara':'Aktifkan suara');beep();};
-$('authToggle').onclick=()=>{register=!register;$('displayLabel').hidden=!register;$('authForm').elements.displayName.required=register;$('authTitle').textContent=register?'Identitas baru. Cerita baru.':'Selamat datang kembali.';$('authSubtitle').textContent=register?'Buat akun lokal dan mulai kasus pertamamu.':'Login untuk melanjutkan investigasimu.';$('authSubmit').textContent=register?'Daftar & mulai investigasi →':'Masuk ke kantor →';$('authSwitchText').textContent=register?'Sudah punya identitas?':'Belum punya identitas?';$('authToggle').textContent=register?'Login di sini':'Daftar investigator';$('authForm').elements.password.autocomplete=register?'new-password':'current-password';$('authError').textContent='';};
-$('authForm').onsubmit=async e=>{e.preventDefault();const f=e.target,b=$('authSubmit');b.disabled=true;$('authError').textContent='';try{setState(await api(register?'register':'login',{username:f.elements.username.value,displayName:f.elements.displayName.value,password:f.elements.password.value}),true);f.elements.password.value='';toast(register?'Selamat bergabung. Buka papan misi untuk penugasan pertamamu.':'Selamat kembali di unit, '+state.user.displayName+'.');$('world').focus();}catch(e){$('authError').textContent=e.message;}finally{b.disabled=false;}};
-function missions(){if(!state)return;modal('Arsip penugasan','PAPAN MISI / 3 KASUS', '<div class="info-strip">Lulus dengan skor minimal 70 untuk membuka kasus berikutnya. Ulangi kasus untuk memperbaiki skor; XP dihitung dari peningkatan skor terbaik.</div><div class="mission-grid">'+state.cases.map(c=>'<article class="mission-card '+(!c.unlocked?'locked':'')+'"><div class="mission-number">'+String(c.order).padStart(2,'0')+'</div><small>'+escape(c.subtitle.split(' / ')[1])+'</small><h3>'+escape(c.title)+'</h3><p>'+escape(c.description)+'</p><small>'+(c.bestScore?'TERBAIK '+c.bestScore+'/100':c.unlocked?'TERSEDIA':'TERKUNCI · LULUS KASUS '+(c.order-1))+'</small><button class="button '+(c.unlocked?'primary':'secondary')+' full" data-start="'+c.id+'" '+(!c.unlocked||state.active&&state.active.caseId!==c.id?'disabled':'')+'>'+(state.active?.caseId===c.id?'Lanjutkan kasus':c.bestScore?'Ulangi kasus':'Terima kasus')+' →</button></article>').join('')+'</div>'+(state.active?'<p class="muted">Selesaikan kasus aktif sebelum menerima penugasan lain. Progres aktif tetap tersimpan saat halaman ditutup.</p>':''),true);}
-async function interact(o){if(!state)return;if(o.id==='board'){missions();return;}if(o.kind==='npc'){let dialog;if(state.active){const result=await api('interview',{npc:o.id});setState(result.state);dialog=result.dialog;}else dialog=o.id==='raka'?'Selamat datang di unit. Terima penugasan melalui papan misi di dinding kanan. Gunakan tiga workstation untuk meninjau bukti, lalu serahkan keputusan di meja tengah.':'Belum ada berkas aktif. Ambil kasus dari papan misi di dinding kanan; saya akan membantu jika terkait bidang saya.';showDialogue(names[o.id],dialog);return;}if(o.kind==='station')return station(o.id);if(!state.active){toast('Terima kasus dari papan misi terlebih dahulu.');return;}if(o.kind==='report')verdict();}
+$('authToggle').onclick=()=>{
+ register=!register;
+ $('displayLabel').hidden=!register;
+ $('authForm').elements.displayName.required=register;
+ $('authTitle').textContent=register?'Buat akun investigator':'Selamat datang kembali';
+ $('authSubtitle').textContent=register?'Nama pengguna terdiri dari 3–24 karakter. Gunakan huruf, angka, atau garis bawah (_).':'Masuk untuk melanjutkan investigasimu.';
+ $('authSubmit').textContent=register?'Daftar dan masuk →':'Masuk ke kantor →';
+ $('authSwitchText').textContent=register?'Sudah punya akun?':'Belum punya akun?';
+ $('authToggle').textContent=register?'Masuk':'Daftar investigator';
+ $('authForm').elements.password.autocomplete=register?'new-password':'current-password';
+ $('authError').textContent='';
+};
+$('authForm').onsubmit=async e=>{e.preventDefault();const f=e.target,b=$('authSubmit');b.disabled=true;$('authError').textContent='';try{setState(await api(register?'register':'login',{username:f.elements.username.value,displayName:f.elements.displayName.value,password:f.elements.password.value}),true);f.elements.password.value='';toast(register?'Akun siap. Buka Papan misi untuk memilih kasus pertama.':'Selamat datang kembali, '+state.user.displayName+'.');$('world').focus();}catch(e){$('authError').textContent=e.message;}finally{b.disabled=false;}};
+function missions(){
+ if(!state)return;
+ const cards=state.cases.map(c=>{
+  const current=state.active?.caseId===c.id;
+  const disabled=!c.unlocked||state.active&&!current;
+  const status=!c.unlocked?'SYARAT: LULUS KASUS '+(c.order-1)
+    :current?'SEDANG DISELIDIKI':c.bestScore?'SKOR TERBAIK: '+c.bestScore+'/100':'TERSEDIA';
+  const label=!c.unlocked?'Terkunci':current?'Lanjutkan kasus':c.bestScore?'Ulangi kasus':'Terima kasus';
+  return `<article class="mission-card ${c.unlocked?'':'locked'}">
+    <div class="mission-number">${String(c.order).padStart(2,'0')}</div>
+    <small>${escape(c.subtitle.split(' / ')[1])}</small><h3>${escape(c.title)}</h3>
+    <p>${escape(c.description)}</p><small>${status}</small>
+    <button class="button ${disabled?'secondary':'primary'} full" data-start="${escape(c.id)}" ${disabled?'disabled':''}>${label}${disabled?'':' →'}</button>
+  </article>`;
+ }).join('');
+ const guide=state.active?`Selesaikan “${escape(state.active.title)}” sebelum memilih kasus lain. Progresmu tetap tersimpan jika kamu menutup halaman.`
+   :'Raih minimal 70 dari 100 poin untuk membuka kasus berikutnya. Kamu bisa mengulang kasus untuk memperbaiki skor.';
+ modal('Papan misi','DAFTAR KASUS',`<div class="info-strip">${guide}</div><div class="mission-grid">${cards}</div>`,true);
+}
+async function interact(o){if(!state)return;if(o.id==='board'){missions();return;}if(o.kind==='npc'){let dialog;if(state.active){const result=await api('interview',{npc:o.id});setState(result.state);dialog=result.dialog;}else dialog=o.id==='raka'?'Mulai dari Papan misi di kanan atas. Setelah memilih kasus, periksa bukti di kedua terminal dan Meja Berkas.':'Pilih kasus di Papan misi dulu. Setelah itu, temui petugas yang disebut di catatan kasusmu.';showDialogue(names[o.id],dialog);return;}if(o.kind==='station')return station(o.id);if(!state.active){toast('Terima kasus dari papan misi terlebih dahulu.');return;}if(o.kind==='report')verdict();}
 function showDialogue(name,text){world.stop();dialogueOpen=true;$('interactHint').hidden=true;$('dialogue').innerHTML='<div class="dialogue-name">'+escape(name)+'</div><p>'+escape(text)+'</p><button class="button primary" id="dialogueClose">Mengerti · lanjutkan →</button>';$('dialogue').hidden=false;$('dialogueClose').onclick=()=>{closeDialogue();$('world').focus();};$('dialogueClose').focus();}
 function loginLab(){
   modal('Simulasi login','TERMINAL LOG / LATIHAN',`
     <form id="loginLab" class="login-lab">
-      <p class="info-strip">Bandingkan hasil untuk 4 dan 5 kegagalan dari IP yang sama. Latihan ini tidak mengubah jurnal atau skor.</p>
+      <p class="info-strip">Coba 4 kali gagal masuk, lalu ulangi dengan 5 kali. Bandingkan tingkat risikonya. Latihan ini tidak mengubah jurnal atau skor kasus.</p>
       <div class="lab-fields">
         <label>IP sumber<input name="ip" value="192.0.2.10" required maxlength="15" autocomplete="off"></label>
-        <label>Jumlah login gagal<input name="failures" type="number" value="4" step="1" required></label>
-        <label>Setelah itu<select name="success">
-          <option value="no">Tidak ada login berhasil</option>
-          <option value="yes">Ada login berhasil</option>
+        <label>Jumlah percobaan yang gagal<input name="failures" type="number" value="4" min="0" step="1" required></label>
+        <label>Apakah pengguna kemudian berhasil masuk?<select name="success">
+          <option value="no">Tidak</option>
+          <option value="yes">Ya</option>
         </select></label>
       </div>
       <div class="modal-actions">
         <button class="button secondary" type="button" data-station="logs">Kembali ke terminal</button>
-        <button type="submit" class="button primary">Uji log</button>
+        <button type="submit" class="button primary">Jalankan simulasi</button>
       </div>
       <div role="status" aria-live="polite" class="lab-result" hidden></div>
     </form>`);
@@ -92,7 +169,7 @@ function loginLab(){
     try{
       const result=await api('simulate-login',data);
       output.dataset.level=result.severity;
-      output.innerHTML='<strong>'+escape(result.severity)+'</strong> '+escape(result.summary)
+      output.innerHTML='<strong>'+escape(riskLabel(result.severity))+'</strong> '+escape(result.summary)
         +'<p>'+escape(result.explanation)+'</p><code>'+escape(result.raw)+'</code>';
     }catch(error){
       output.dataset.level='ERROR';
@@ -106,22 +183,28 @@ function evidenceList(items,practice=false){
   return `<div class="evidence-list">${items.map(e=>`
     <button class="evidence-item" ${practice?'data-practice-inspect':'data-inspect'}="${escape(e.id)}">
       <span class="evidence-icon">▧</span>
-      <span><strong>${escape(e.title)}</strong><small>${escape(e.id)}</small></span>
+      <span><strong>${escape(e.title)}</strong>${practice?'':`<small>${escape(e.id)}</small>`}</span>
       <span>${e.analyzed?'✓ Dianalisis':'Periksa →'}</span>
     </button>`).join('')}</div>`;
 }
 
 async function station(id){
   const campaign=state.active?.evidences.filter(e=>e.station===id)||[];
-  modal(stations[id],'WORKSTATION / AKSES BUKTI',
-    (campaign.length?`<div class="info-strip">${escape(state.active.briefing)}</div>${evidenceList(campaign)}`:'')+
-    (id==='logs'?'<div class="modal-actions"><button class="button secondary" data-login-lab="open">Simulasi login</button></div>':`
-      <section class="practice-list">
-        <h3>Latihan sesi ini</h3>
-        <p>Gunakan metadata sintetis. Latihan terpisah dari jurnal dan skor kampanye.</p>
+  const guide={
+    logs:'Periksa urutan waktu, siapa yang terlibat, dan apa yang terjadi setelahnya.',
+    network:'Telusuri asal dan tujuan koneksi. Cocokkan aktivitas yang tercatat dengan izin yang tersedia.',
+    files:'Periksa isi dan sumber berkas. Jika ada hash acuan, bandingkan dengan hash berkas yang diperiksa.'
+  };
+  modal(stations[id],state.active?'KASUS / '+state.active.title:'LATIHAN MANDIRI',`
+    ${campaign.length?`<div class="info-strip">${guide[id]}</div><h3>Bukti kasus</h3>${evidenceList(campaign)}`
+      :'<div class="info-strip">Untuk melihat bukti kasus, terima kasus di Papan misi. Kamu bisa langsung berlatih di sini.</div>'}
+    <section class="practice-list">
+      <h3>${id==='logs'?'Latihan membaca log':'Latihan sesi ini'}</h3>
+      <p>${id==='logs'?'Coba beberapa pola login.':'Gunakan data contoh atau masukkan data fiktif.'} Hasil latihan tidak masuk ke jurnal atau skor kasus.</p>
+      ${id==='logs'?'<div class="modal-actions"><button class="button secondary" data-login-lab="open">Simulasi login</button></div>':`
         <div id="samples" role="status">Memuat bukti…</div>
-        <div class="modal-actions"><button class="button secondary" data-practice="${id}">Tambah bukti latihan</button></div>
-      </section>`));
+        <div class="modal-actions"><button class="button secondary" data-practice="${id}">Tambah bukti latihan</button></div>`}
+    </section>`);
   const samples=$('samples');
   if(samples){
     try{
@@ -135,24 +218,24 @@ function practiceForm(id){
   const network=id==='network';
   modal('Tambah bukti latihan',stations[id]+' / LATIHAN',`
     <form class="login-lab" id="practiceForm" autocomplete="off">
-      <div class="info-strip">${network?'Gunakan IPv4 desimal, port 1–65535 dan byte bulat mulai dari 0.'
-        :'Hanya nama berkas yang wajib. Ekstensi diambil dari bagian terakhir nama. Masukkan 64 karakter heksadesimal per hash atau kosongkan.'}</div>
+      <div class="info-strip">${network?'Isi kedua alamat IPv4 dan pilih status tujuan. Gunakan port 1–65535. Jumlah byte harus berupa bilangan bulat mulai dari 0.'
+        :'Hanya nama berkas yang wajib diisi. Untuk membandingkan isi berkas, masukkan kedua hash SHA-256. Setiap hash harus terdiri dari 64 karakter heksadesimal (0–9 dan a–f).'}</div>
       <div class="lab-fields">${network?`
         <label>IPv4 sumber<input name="sourceIp" required placeholder="10.0.0.12"></label>
         <label>IPv4 tujuan<input name="destinationIp" required placeholder="203.0.113.25"></label>
         <label>Port tujuan<input name="destinationPort" required inputmode="numeric" placeholder="4444"></label>
-        <label>Byte terkirim<input name="bytes" required inputmode="numeric" placeholder="4096"></label>
+        <label>Jumlah data terkirim (byte)<input name="bytes" required inputmode="numeric" placeholder="4096"></label>
         <label>Status tujuan<select name="approved" required>
           <option value="">Pilih status…</option><option value="yes">Terdaftar</option><option value="no">Tidak terdaftar</option>
         </select></label>`:`
         <label>Nama berkas<input name="fileName" maxlength="255" required placeholder="invoice.pdf.exe"></label>
-        <label>Signature deklaratif<input name="signature" maxlength="120" placeholder="PE32 / MZ"></label>
-        <label class="hash-input">SHA-256 aktual<input name="actual" spellcheck="false"></label>
-        <label class="hash-input">SHA-256 baseline<input name="baseline" spellcheck="false"></label>`}
+        <label>Penanda format (signature)<input name="signature" maxlength="120" placeholder="PE32 / MZ"></label>
+        <label class="hash-input">SHA-256 aktual (berkas yang diperiksa)<input name="actual" spellcheck="false"></label>
+        <label class="hash-input">SHA-256 acuan (baseline)<input name="baseline" spellcheck="false"></label>`}
       </div>
       <div class="form-error" role="alert"></div>
       <div class="modal-actions">
-        <button type="button" class="button secondary" data-station="${id}">← Workstation</button>
+        <button type="button" class="button secondary" data-station="${id}">← ${stations[id]}</button>
         <button type="button" class="button secondary" id="sampleData">Isi contoh</button>
         <button type="submit" class="button primary">Daftarkan bukti</button>
       </div>
@@ -192,12 +275,14 @@ function practiceForm(id){
 function metadataPanel(item,mark){
   const fields=Object.entries(item.metadata);
   if(!fields.length)return '';
-  return `${mark?'<p>Tandai kolom yang mendukung pengamatanmu. Pilihanmu ikut tercatat di jurnal.</p>':''}
+  return `${mark?'<p>Centang detail penting sebelum menganalisis bukti. Detail yang kamu pilih akan muncul di jurnal.</p>':''}
     <div class="metadata ${item.station==='files'?'file-fields':''}">${fields.map(([key,value])=>{
       const selectable=mark&&value!=null;
       const tag=selectable?'label':'div';
+      const volume=key==='Byte terkirim'&&value&&/^[1-9]\d*000000$/.test(value)
+        ?` (${value.slice(0,-6)} MB)`:'';
       return `<${tag}>${selectable?`<input type="checkbox" name="indicator" value="${escape(key)}">`:''}
-        <span>${escape(key)}<strong>${escape(value??'Belum diketahui')}</strong></span></${tag}>`;
+        <span>${escape(key)}<strong>${escape(value??'Belum diketahui')}${escape(volume)}</strong></span></${tag}>`;
     }).join('')}</div>`;
 }
 
@@ -208,13 +293,13 @@ async function inspect(id,practice=false){
 function showEvidence(e,practice){
   const findings=practice?[]:state.active.findings.filter(f=>f.evidenceId===e.id);
   const hints={
-    'net-flow':'Bandingkan volume dan status tujuan dengan izin transfer. Buka Log proxy TLS di Terminal Log: apa yang bisa diketahui tentang isi transfer?',
-    'invoice-file':'Bandingkan nama lengkap, signature dan kedua hash. Untuk memeriksa eksekusi, buka Pohon proses 09.31 di Terminal Log.'
+    'net-flow':'Apakah tujuan ini terdaftar? Buka Log proxy TLS di Terminal Log untuk memeriksa apakah isi transfer terekam.',
+    'invoice-file':'Perhatikan ekstensi terakhir. Apakah format berkas sesuai dengan namanya? Bandingkan kedua hash, lalu periksa Pohon proses 09.31 di Terminal Log.'
   };
   const hint=!practice&&hints[e.id];
   const mark=hint&&!findings.length;
   const raw=`<pre class="raw-evidence">${escape(e.raw)}</pre>`;
-  modal(e.title,(practice?'LATIHAN':'BUKTI DIGITAL')+' / '+e.id,`
+  modal(e.title,practice?'LATIHAN / '+stations[e.station]:'BUKTI KASUS / '+e.id,`
     <div class="source-label">SUMBER: ${escape(e.source)}</div>
     <div class="info-strip">${escape(e.summary)}</div>
     ${metadataPanel(e,mark)}
@@ -222,21 +307,55 @@ function showEvidence(e,practice){
     ${practice||hint?`<details><summary>Lihat teks mentah</summary>${raw}</details>`:raw}
     <div id="analysis" role="status">${findings.map(findingCard).join('')}</div>
     <div class="modal-actions">
-      <button class="button secondary" data-station="${escape(e.station)}">← Workstation</button>
+      <button class="button secondary" data-station="${escape(e.station)}">← ${escape(stations[e.station])}</button>
       ${practice?`<button class="button primary" data-practice-analyze="${escape(e.id)}">Analisis latihan</button>`:
         `<button class="button primary" data-analyze="${escape(e.id)}">${findings.length?'Lihat temuan di jurnal':'Analisis & catat temuan'} →</button>`}
     </div>`);
 }
-function findingCard(f){return '<div class="find-card"><strong>'+escape(f.severity)+' / '+escape(f.category)+'</strong><p>'+escape(f.explanation)+'</p><small class="muted">Sumber: '+escape(f.evidenceId)+'</small></div>';}
+function riskLabel(level){
+  const label={LOW:'Rendah',MEDIUM:'Sedang',HIGH:'Tinggi'}[level];
+  return label?`Risiko: ${label} (${level})`:level;
+}
+function findingCard(f){
+  const evidence=state.active?.evidences.find(e=>e.id===f.evidenceId);
+  return `<div class="find-card">
+    <strong>${escape(f.category)} · ${escape(riskLabel(f.severity))}</strong>
+    <p>${escape(f.explanation)}</p>
+    <small class="muted">${evidence?`Sumber: ${escape(f.evidenceId)} · ${escape(evidence.title)}`:'Latihan mandiri · Tidak memengaruhi skor kasus'}</small>
+  </div>`;
+}
 function journal(tab='findings'){if(!state)return;const a=state.active;const tabs='<div class="notebook-tabs"><button data-tab="findings" class="'+(tab==='findings'?'selected':'')+'">Temuan aktif</button><button data-tab="notes" class="'+(tab==='notes'?'selected':'')+'">Catatan</button><button data-tab="history" class="'+(tab==='history'?'selected':'')+'">Riwayat & laporan</button></div>';let content='';
-if(tab==='history'){content=state.history.length?state.history.map(r=>'<div class="history-row"><span class="mint">#'+r.id+'</span><div><strong>'+escape(state.cases.find(c=>c.id===r.case_id)?.title)+'</strong><small>'+escape(r.completed_at)+' UTC · Skor '+r.score+'/100</small></div><a class="button secondary" href="api/report?id='+r.id+'" download>Laporan TXT ↓</a></div>').join(''):'<div class="empty-state">Belum ada investigasi selesai.</div>';}
-else if(!a)content='<div class="empty-state"><div class="large-icon">▤</div><p>Belum ada kasus aktif. Terima penugasan di papan misi.</p></div>';
-else if(tab==='notes'){content='<p>Catatan pribadi untuk membantu menyusun kesimpulan. Klik simpan sebelum menutup.</p><label>Catatan investigasi<textarea id="notesInput" maxlength="4000" rows="7">'+escape(a.notes)+'</textarea></label><div class="modal-actions"><button class="button primary" data-save-notes>Simpan catatan</button></div>';}
-else content='<div class="info-strip">'+escape(a.briefing)+'</div><p class="source-label">'+a.analyzedCount+' / '+a.evidences.length+' BUKTI DIANALISIS · WAWANCARA '+(a.interviewed?'SELESAI':'BELUM')+'</p>'+(a.analyzedCount?a.findings.map(findingCard).join(''):'<div class="empty-state">Kunjungi workstation untuk memeriksa dan menganalisis bukti.</div>')+(a.analyzedCount>=2?'<p>Di meja keputusan, pilih ID bukti yang mendukung alasanmu.</p>':'');
-modal('Jurnal investigator','INVESTIGATION NOTEBOOK',tabs+content);}
+if(tab==='history'){content=state.history.length?state.history.map(r=>'<div class="history-row"><span class="mint">#'+r.id+'</span><div><strong>'+escape(state.cases.find(c=>c.id===r.case_id)?.title)+'</strong><small>'+escape(r.completed_at)+' UTC · Skor '+r.score+'/100</small></div><a class="button secondary" href="api/report?id='+r.id+'" download>Laporan TXT ↓</a></div>').join(''):'<div class="empty-state">Selesaikan satu kasus untuk melihat dan mengunduh laporannya di sini.</div>';}
+else if(!a)content='<div class="empty-state"><div class="large-icon">▤</div><p>Belum ada kasus aktif. Buka Papan misi untuk memilih kasus.</p></div>';
+else if(tab==='notes'){content='<p>Catat hal penting dan pertanyaan yang masih perlu dijawab. Klik Simpan catatan sebelum menutup jurnal.</p><label>Catatan investigasi<textarea id="notesInput" maxlength="4000" rows="7">'+escape(a.notes)+'</textarea></label><div class="modal-actions"><button class="button primary" data-save-notes>Simpan catatan</button></div>';}
+else content='<div class="info-strip">'+escape(a.briefing)+'</div><p class="source-label">'+a.analyzedCount+' / '+a.evidences.length+' BUKTI DIANALISIS · WAWANCARA '+(a.interviewed?'SELESAI':'BELUM')+'</p>'+(a.analyzedCount?a.findings.map(findingCard).join(''):'<div class="empty-state">Buka bukti di terminal atau Meja Berkas, lalu pilih Analisis &amp; catat temuan.</div>')+(a.analyzedCount>=2?'<p>Kamu sudah bisa membuka Meja Keputusan. Pilih bukti yang mendukung kesimpulanmu.</p>':'');
+modal('Jurnal kasus',a&&tab!=='history'?a.title:'ARSIP INVESTIGASI',tabs+content);}
 const draftKey=()=>state?'verdict-'+state.user.id+'-'+state.active?.id:'';
 function verdict(){const a=state.active;if(a.analyzedCount<2){toast('Analisis minimal dua bukti sebelum membuat keputusan.');return;}let draft={};try{draft=JSON.parse(sessionStorage.getItem(draftKey())||'{}');}catch{}
-modal('Susun kesimpulan','MEJA KEPUTUSAN / '+a.caseId,'<div class="info-strip">Nilai semua konteks. Skor: analisis 30 · rujukan 15 · wawancara 5 · keputusan 35 · konsep alasan 15. Skor 70 membuka kasus berikutnya.</div><form id="verdictForm"><label>Keputusan<select id="verdictSelect" required><option value="">Pilih kesimpulan…</option><option value="CONFIRMED">Terkonfirmasi — bukti cukup memastikan insiden</option><option value="SUSPICIOUS">Mencurigakan — indikasi ada, perlu verifikasi lanjutan</option><option value="INSUFFICIENT_EVIDENCE">Bukti tidak cukup — belum ada dasar indikasi yang memadai</option></select></label><div class="objective-label">RUJUK BUKTI YANG MENDUKUNG</div>'+a.evidences.filter(e=>e.analyzed).map(e=>'<label class="citation"><input type="checkbox" name="citation" value="'+e.id+'" '+(draft.citations?.includes(e.id)?'checked':'')+'><span>'+escape(e.title)+'</span></label>').join('')+'<label>Alasan & tindakan lanjutan<textarea id="reasonInput" minlength="30" maxlength="2000" required rows="5" placeholder="Hubungkan temuan spesifik, jelaskan apa yang sudah terbukti dan apa yang belum, lalu usulkan tindakan.">'+escape(draft.reason||'')+'</textarea></label><p class="muted">Penilaian alasan memakai konsep kata kunci, bukan penilaian AI. Keputusan final menutup run ini; kamu dapat mengulang kasus setelahnya.</p><div id="verdictError" class="form-error" role="alert"></div><div class="modal-actions"><button class="button secondary" type="button" data-tab="findings">Tinjau jurnal</button><button class="button primary" type="submit">Kirim keputusan →</button></div></form>');
+modal('Susun kesimpulan','MEJA KEPUTUSAN / '+a.title,`
+  <div class="info-strip">Pilih keputusan dan centang minimal satu bukti pendukung. Jelaskan hubungan antartemuan dan usulkan tindakan selanjutnya.</div>
+  <form id="verdictForm">
+    <label>Keputusan<select id="verdictSelect" required>
+      <option value="">Pilih kesimpulan…</option>
+      <option value="CONFIRMED">Terkonfirmasi — insiden terbukti</option>
+      <option value="SUSPICIOUS">Mencurigakan — perlu pemeriksaan lanjutan</option>
+      <option value="INSUFFICIENT_EVIDENCE">Bukti tidak cukup — indikasi belum jelas</option>
+    </select></label>
+    <div class="objective-label">BUKTI PENDUKUNG</div>
+    ${a.evidences.filter(e=>e.analyzed).map(e=>`<label class="citation">
+      <input type="checkbox" name="citation" value="${escape(e.id)}" ${draft.citations?.includes(e.id)?'checked':''}>
+      <span>${escape(e.title)}</span></label>`).join('')}
+    <label>Alasan dan tindakan lanjutan (30–2.000 karakter)
+      <textarea id="reasonInput" minlength="30" maxlength="2000" required rows="5" placeholder="Apa yang sudah terbukti? Apa yang masih perlu diperiksa?">${escape(draft.reason)}</textarea>
+    </label>
+    <details><summary>Cara menghitung skor</summary>
+      <p>Analisis bukti: 30 poin. Rujukan: 15. Wawancara: 5. Keputusan: 35. Konsep dalam alasan: 15. Sistem menilai konsep berdasarkan kata kunci.</p>
+    </details>
+    <p class="muted">Setelah dikirim, keputusan ini tidak bisa diubah. Kamu bisa mengulang kasus dari Papan misi.</p>
+    <div id="verdictError" class="form-error" role="alert"></div>
+    <div class="modal-actions"><button class="button secondary" type="button" data-tab="findings">Tinjau jurnal</button>
+      <button class="button primary" type="submit">Kirim keputusan →</button></div>
+  </form>`);
 $('verdictSelect').value=draft.verdict||'';
 for(const box of $('verdictForm').querySelectorAll('[name=citation]')){
   const finding=a.findings.find(f=>f.evidenceId===box.value);
@@ -250,10 +369,23 @@ const saveDraft=()=>{try{sessionStorage.setItem(draftKey(),JSON.stringify({verdi
 $('verdictForm').oninput=saveDraft;$('verdictForm').onchange=saveDraft;
 $('verdictForm').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('[type=submit]');btn.disabled=true;const key=draftKey();try{const r=await api('submit',{verdict:$('verdictSelect').value,reason:$('reasonInput').value,citations:[...document.querySelectorAll('[name=citation]:checked')].map(e=>e.value)});sessionStorage.removeItem(key);setState(r.state);result(r);}catch(e){$('verdictError').textContent=e.message;}finally{if(btn.isConnected)btn.disabled=false;}};
 }
-function result(r){const v=r.result;beep(v.passed?660:220);modal(v.passed?'Berkas terselesaikan.':'Tinjau kembali jejaknya.','EVALUASI INVESTIGASI / RUN #'+r.runId,'<div class="score-display"><div class="score-circle">'+v.score+'<small>DARI 100</small></div><div><h3>'+(v.passed?'Investigasi lulus':'Perlu investigasi ulang')+'</h3><p class="mint">+'+v.xpEarned+' XP · '+(v.correctVerdict?'Keputusan tepat':'Keputusan belum tepat')+'</p></div></div><div class="rubric">'+v.rubric.map(t=>'<div>'+escape(t)+'</div>').join('')+'</div><div class="find-card"><strong>CATATAN EVALUATOR</strong><p>'+escape(v.feedback)+'</p></div><p class="muted">'+(v.passed?'Kasus berikutnya terbuka bila masih tersedia.':'Ulangi kasus dari papan misi. Target kelulusan 70/100.')+' XP hanya bertambah ketika skor terbaik meningkat.</p><div class="modal-actions"><a class="button secondary" href="api/report?id='+r.runId+'" download>Unduh laporan TXT ↓</a><button class="button primary" data-missions>Papan misi →</button></div>');}
-function profile(){const p=state.progress;modal('Identitas investigator','PROFIL PERSONEL','<div class="info-strip"><strong>'+escape(state.user.displayName)+'</strong><br>@'+escape(state.user.username)+' · '+grades[Math.min(p.level-1,3)]+'</div><div class="profile-stats"><div><strong>'+p.level+'</strong><small>LEVEL</small></div><div><strong>'+p.xp+'</strong><small>TOTAL XP</small></div><div><strong>'+Object.values(p.bestScores).filter(s=>s>=70).length+'/3</strong><small>KASUS LULUS</small></div></div><p>Progres, catatan tersimpan, riwayat run, dan posisi disimpan di SQLite. Identitas ini digunakan untuk semua laporan investigasi.</p><div class="modal-actions"><a class="button secondary" href="riwayat">Lihat riwayat laporan</a><button class="button danger" data-logout>Keluar akun</button></div>');}
-function help(){modal('Panduan lapangan','MANUAL PERSONEL / CYBERCASE','<div class="info-strip">Misi: telusuri bukti digital dan berikan keputusan yang dapat dipertanggungjawabkan.</div><ol><li><strong>Terima kasus.</strong> Klik papan bukti di dinding kanan atas, atau dekati dan tekan E.</li><li><strong>Wawancarai NPC.</strong> Raka ada di dekat rak server kiri, Sari di tengah kantor, Naya di sebelah kanan.</li><li><strong>Periksa workstation.</strong> Terminal Log di kiri tengah, Meja Berkas di kiri bawah, dan Terminal Jaringan di tengah kanan. Klik objeknya, lalu Analisis.</li><li><strong>Tinjau jurnal.</strong> Tekan J untuk temuan, catatan pribadi, dan riwayat laporan.</li><li><strong>Kirim kesimpulan.</strong> Klik meja pimpinan di belakang tengah. Pilih verdict, rujuk bukti, dan jelaskan alasan serta tindakan.</li></ol><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> atau panah: bergerak · <kbd>E</kbd>: interaksi · <kbd>J</kbd>: jurnal · <kbd>Esc</kbd>: tutup.</p><p>Skor ≥70 membuka kasus berikutnya. XP = 5 × jumlah skor terbaik; naik level setiap 500 XP. Mengulang tanpa memperbaiki skor tidak menambah XP.</p><p class="muted">Game latihan edukasi. Semua data, tokoh, dan insiden fiktif; IP eksternal menggunakan rentang dokumentasi.</p>');}
-$('modalContent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.matches('[type=submit],#sampleData'))return;action(b,async()=>{if(b.dataset.start){setState(await api('start',{caseId:b.dataset.start}));closeModal();toast('Briefing diterima. Temui '+names[state.active.npc].split(' · ')[0]+' dan periksa tiga workstation.');}
+function result(r){const v=r.result;beep(v.passed?660:220);modal(v.passed?'Kasus selesai':'Skor belum mencapai 70','HASIL INVESTIGASI #'+r.runId,'<div class="score-display"><div class="score-circle">'+v.score+'<small>DARI 100</small></div><div><h3>'+(v.passed?'Investigasi lulus':'Perlu investigasi ulang')+'</h3><p class="mint">+'+v.xpEarned+' XP · '+(v.correctVerdict?'Keputusan tepat':'Keputusan belum tepat')+'</p></div></div><div class="rubric">'+v.rubric.map(t=>'<div>'+escape(t)+'</div>').join('')+'</div><div class="find-card"><strong>CATATAN EVALUATOR</strong><p>'+escape(v.feedback)+'</p></div><p class="muted">'+(v.passed?'Laporan kasus ini tersedia di jurnal.':'Buka Papan misi untuk mencoba lagi.')+' XP hanya bertambah ketika skor terbaik meningkat.</p><div class="modal-actions"><a class="button secondary" href="api/report?id='+r.runId+'" download>Unduh laporan TXT ↓</a><button class="button primary" data-missions>Papan misi →</button></div>');}
+function profile(){const p=state.progress;modal('Identitas investigator','PROFIL PERSONEL','<div class="info-strip"><strong>'+escape(state.user.displayName)+'</strong><br>@'+escape(state.user.username)+' · '+grades[Math.min(p.level-1,3)]+'</div><div class="profile-stats"><div><strong>'+p.level+'</strong><small>LEVEL</small></div><div><strong>'+p.xp+'</strong><small>TOTAL XP</small></div><div><strong>'+Object.values(p.bestScores).filter(s=>s>=70).length+'/3</strong><small>KASUS LULUS</small></div></div><p>Nama investigator ini tercantum di setiap laporan. Progres, posisi, catatan yang kamu simpan, dan riwayat kasus tersimpan di server CyberCase.</p><div class="modal-actions"><a class="button secondary" href="riwayat">Lihat riwayat laporan</a><button class="button danger" data-logout>Keluar akun</button></div>');}
+function help(){
+ modal('Cara bermain','PANDUAN INVESTIGATOR',`
+  <div class="info-strip">Klik atau ketuk meja, terminal, atau petugas. Karaktermu akan mendekat secara otomatis. Jika sudah dekat, tekan E saat nama objek muncul.</div>
+  <ol class="guide-steps">
+    <li><strong>Pilih kasus.</strong> Buka Papan misi di kanan atas kantor atau gunakan tombol di bawah catatan kasus.</li>
+    <li><strong>Temui petugas.</strong> Raka berada di kiri dekat rak server, Sari di tengah, dan Naya di kanan. Lihat nama yang perlu kamu temui di catatan kasus.</li>
+    <li><strong>Periksa bukti.</strong> Terminal Log ada di kiri, Meja Berkas di kiri bawah, dan Terminal Jaringan di kanan. Buka bukti lalu pilih Analisis &amp; catat temuan.</li>
+    <li><strong>Buka jurnal.</strong> Tekan J untuk membandingkan temuan. Kamu juga bisa menulis catatan dan mengunduh laporan kasus yang sudah selesai.</li>
+    <li><strong>Kirim keputusan.</strong> Setelah menganalisis minimal dua bukti, buka Meja Keputusan di tengah atas. Pilih kesimpulan, centang bukti pendukung, lalu tulis alasanmu.</li>
+  </ol>
+  <p><kbd>WASD</kbd> atau tombol panah untuk berjalan. Tekan <kbd>Esc</kbd> untuk menutup panel.</p>
+  <p>Skor minimal 70 membuka kasus berikutnya. Setiap kenaikan satu poin pada skor terbaik memberi 5 XP. Kamu naik satu level setiap 500 XP.</p>
+  <p class="muted">Semua kasus dan tokoh dalam simulasi ini fiktif. Kamu bisa mencoba latihan di terminal dan Meja Berkas tanpa mengubah skor kasus.</p>`);
+}
+$('modalContent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.matches('[type=submit],#sampleData'))return;action(b,async()=>{if(b.dataset.start){setState(await api('start',{caseId:b.dataset.start}));closeModal();toast(state.active.interviewed?'Kasus dilanjutkan. Tekan J untuk meninjau temuan.':'Temui '+names[state.active.npc].split(' · ')[0]+', lalu periksa bukti di kedua terminal dan Meja Berkas.');}
 else if(b.dataset.loginLab)loginLab();
 else if(b.dataset.practice)practiceForm(b.dataset.practice);
 else if(b.dataset.practiceInspect)await inspect(b.dataset.practiceInspect,true);
@@ -278,5 +410,5 @@ else if(b.dataset.tab)journal(b.dataset.tab);
 else if(b.hasAttribute('data-save-notes')){setState(await api('notes',{notes:$('notesInput').value}));toast('Catatan investigasi tersimpan.');}
 else if(b.hasAttribute('data-missions'))missions();
 else if(b.hasAttribute('data-logout')){await savePosition();await api('logout',{});state=null;world.enabled=false;world.stop();closeModal();$('authScreen').hidden=false;$('authForm').elements.username.focus();}});});
-api('state').then(s=>setState(s,true)).catch(e=>{if(!e.message.includes('login')&&!e.message.includes('Sesi'))$('authError').textContent=e.message;});
+api('state').then(s=>setState(s,true)).catch(e=>{if(e.status!==401)$('authError').textContent=e.message;});
 
