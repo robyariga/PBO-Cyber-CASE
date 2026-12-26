@@ -59,8 +59,51 @@ $('authForm').onsubmit=async e=>{e.preventDefault();const f=e.target,b=$('authSu
 function missions(){if(!state)return;modal('Arsip penugasan','PAPAN MISI / 3 KASUS', '<div class="info-strip">Lulus dengan skor minimal 70 untuk membuka kasus berikutnya. Ulangi kasus untuk memperbaiki skor; XP dihitung dari peningkatan skor terbaik.</div><div class="mission-grid">'+state.cases.map(c=>'<article class="mission-card '+(!c.unlocked?'locked':'')+'"><div class="mission-number">'+String(c.order).padStart(2,'0')+'</div><small>'+escape(c.subtitle.split(' / ')[1])+'</small><h3>'+escape(c.title)+'</h3><p>'+escape(c.description)+'</p><small>'+(c.bestScore?'TERBAIK '+c.bestScore+'/100':c.unlocked?'TERSEDIA':'TERKUNCI · LULUS KASUS '+(c.order-1))+'</small><button class="button '+(c.unlocked?'primary':'secondary')+' full" data-start="'+c.id+'" '+(!c.unlocked||state.active&&state.active.caseId!==c.id?'disabled':'')+'>'+(state.active?.caseId===c.id?'Lanjutkan kasus':c.bestScore?'Ulangi kasus':'Terima kasus')+' →</button></article>').join('')+'</div>'+(state.active?'<p class="muted">Selesaikan kasus aktif sebelum menerima penugasan lain. Progres aktif tetap tersimpan saat halaman ditutup.</p>':''),true);}
 async function interact(o){if(!state)return;if(o.id==='board'){missions();return;}if(o.kind==='npc'){let dialog;if(state.active){const result=await api('interview',{npc:o.id});setState(result.state);dialog=result.dialog;}else dialog=o.id==='raka'?'Selamat datang di unit. Terima penugasan melalui papan misi di dinding kanan. Gunakan tiga workstation untuk meninjau bukti, lalu serahkan keputusan di meja tengah.':'Belum ada berkas aktif. Ambil kasus dari papan misi di dinding kanan; saya akan membantu jika terkait bidang saya.';showDialogue(names[o.id],dialog);return;}if(!state.active){toast('Terima kasus dari papan misi terlebih dahulu.');return;}if(o.kind==='report'){verdict();return;}station(o.id);}
 function showDialogue(name,text){world.stop();dialogueOpen=true;$('interactHint').hidden=true;$('dialogue').innerHTML='<div class="dialogue-name">'+escape(name)+'</div><p>'+escape(text)+'</p><button class="button primary" id="dialogueClose">Mengerti · lanjutkan →</button>';$('dialogue').hidden=false;$('dialogueClose').onclick=()=>{closeDialogue();$('world').focus();};$('dialogueClose').focus();}
-function station(id){const evidence=state.active.evidences.filter(e=>e.station===id);modal(stations[id],'WORKSTATION / AKSES BUKTI','<div class="info-strip">Periksa salinan bukti tanpa mengubah sumber asli. Analisis untuk mencatat temuan ke jurnal investigasi.</div><div class="evidence-list">'+evidence.map(e=>'<button class="evidence-item" data-inspect="'+escape(e.id)+'"><span class="evidence-icon">▧</span><span><strong>'+escape(e.title)+'</strong><small>'+escape(e.id)+' / read-only</small></span><span>'+(e.analyzed?'✓ Dianalisis':'Periksa →')+'</span></button>').join('')+'</div>');}
-async function inspect(id){const e=await api('inspect',{evidenceId:id});const analyzed=state.active.evidences.find(a=>a.id===id).analyzed;modal(e.title,'BUKTI DIGITAL / '+id,'<div class="source-label">SUMBER: '+escape(e.source)+'</div><pre class="raw-evidence">'+escape(e.raw)+'</pre><p class="muted">Catatan: data kasus adalah simulasi fiktif. Waktu pada log menggunakan UTC, kecuali dinyatakan lain.</p>'+state.active.findings.filter(f=>f.evidenceId===id).map(f=>findingCard(f)).join('')+'<div class="modal-actions"><button class="button secondary" data-station="'+e.station+'">← Workstation</button><button class="button primary" data-analyze="'+id+'">'+(analyzed?'Lihat temuan di jurnal':'Analisis & catat temuan')+' →</button></div>');}
+function loginLab(){
+  modal('Simulasi login','TERMINAL LOG / LATIHAN',`
+    <form id="loginLab" class="login-lab">
+      <p class="info-strip">Bandingkan hasil untuk 4 dan 5 kegagalan dari IP yang sama. Latihan ini tidak mengubah jurnal atau skor.</p>
+      <div class="lab-fields">
+        <label>IP sumber<input name="ip" value="192.0.2.10" required maxlength="15" autocomplete="off"></label>
+        <label>Jumlah login gagal<input name="failures" type="number" value="4" step="1" required></label>
+        <label>Setelah itu<select name="success">
+          <option value="no">Tidak ada login berhasil</option>
+          <option value="yes">Ada login berhasil</option>
+        </select></label>
+      </div>
+      <div class="modal-actions">
+        <button class="button secondary" type="button" data-station="logs">Kembali ke terminal</button>
+        <button type="submit" class="button primary">Uji log</button>
+      </div>
+      <div role="status" aria-live="polite" class="lab-result" hidden></div>
+    </form>`);
+  const form=$('loginLab'), output=form.querySelector('[role=status]');
+  const button=form.querySelector('[type=submit]');
+  form.oninput=()=>{output.hidden=true;};
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(button.disabled)return;
+    const fields=new FormData(form);
+    const data={ip:fields.get('ip').trim(),failures:Number(fields.get('failures')),success:fields.get('success')==='yes'};
+    const controls=form.querySelectorAll('input,select,button[type=submit]');
+    controls.forEach(control=>control.disabled=true);
+    output.hidden=false;
+    output.textContent='Menganalisis log...';
+    try{
+      const result=await api('simulate-login',data);
+      output.dataset.level=result.severity;
+      output.innerHTML='<strong>'+escape(result.severity)+'</strong> '+escape(result.summary)
+        +'<p>'+escape(result.explanation)+'</p><code>'+escape(result.raw)+'</code>';
+    }catch(error){
+      output.dataset.level='ERROR';
+      output.textContent=error.message;
+    }finally{
+      controls.forEach(control=>control.disabled=false);
+    }
+  };
+}
+function station(id){const evidence=state.active.evidences.filter(e=>e.station===id);modal(stations[id],'WORKSTATION / AKSES BUKTI','<div class="info-strip">Periksa salinan bukti tanpa mengubah sumber asli. Analisis untuk mencatat temuan ke jurnal investigasi.</div><div class="evidence-list">'+evidence.map(e=>'<button class="evidence-item" data-inspect="'+escape(e.id)+'"><span class="evidence-icon">▧</span><span><strong>'+escape(e.title)+'</strong><small>'+escape(e.id)+' / read-only</small></span><span>'+(e.analyzed?'✓ Dianalisis':'Periksa →')+'</span></button>').join('')+'</div>'+(id==='logs'?'<div class="modal-actions"><button class="button secondary" data-login-lab="open">Simulasi login</button></div>':''));}
+async function inspect(id){const e=await api('inspect',{evidenceId:id});const analyzed=state.active.evidences.find(a=>a.id===id).analyzed;modal(e.title,'BUKTI DIGITAL / '+id,'<div class="source-label">SUMBER: '+escape(e.source)+'</div><p class="info-strip">'+escape(e.summary)+'</p><pre class="raw-evidence">'+escape(e.raw)+'</pre><p class="muted">Catatan: data kasus adalah simulasi fiktif. Waktu pada log menggunakan UTC, kecuali dinyatakan lain.</p>'+state.active.findings.filter(f=>f.evidenceId===id).map(f=>findingCard(f)).join('')+'<div class="modal-actions"><button class="button secondary" data-station="'+e.station+'">← Workstation</button><button class="button primary" data-analyze="'+id+'">'+(analyzed?'Lihat temuan di jurnal':'Analisis & catat temuan')+' →</button></div>');}
 function findingCard(f){return '<div class="find-card"><strong>'+escape(f.severity)+' / '+escape(f.category)+'</strong><p>'+escape(f.explanation)+'</p><small class="muted">Sumber: '+escape(f.evidenceId)+'</small></div>';}
 function journal(tab='findings'){if(!state)return;const a=state.active;const tabs='<div class="notebook-tabs"><button data-tab="findings" class="'+(tab==='findings'?'selected':'')+'">Temuan aktif</button><button data-tab="notes" class="'+(tab==='notes'?'selected':'')+'">Catatan</button><button data-tab="history" class="'+(tab==='history'?'selected':'')+'">Riwayat & laporan</button></div>';let content='';
 if(tab==='history'){content=state.history.length?state.history.map(r=>'<div class="history-row"><span class="mint">#'+r.id+'</span><div><strong>'+escape(state.cases.find(c=>c.id===r.case_id)?.title)+'</strong><small>'+escape(r.completed_at)+' UTC · Skor '+r.score+'/100</small></div><a class="button secondary" href="api/report?id='+r.id+'" download>Laporan TXT ↓</a></div>').join(''):'<div class="empty-state">Belum ada investigasi selesai.</div>';}
@@ -79,7 +122,8 @@ $('verdictForm').onsubmit=async e=>{e.preventDefault();const btn=e.target.queryS
 function result(r){const v=r.result;beep(v.passed?660:220);modal(v.passed?'Berkas terselesaikan.':'Tinjau kembali jejaknya.','EVALUASI INVESTIGASI / RUN #'+r.runId,'<div class="score-display"><div class="score-circle">'+v.score+'<small>DARI 100</small></div><div><h3>'+(v.passed?'Investigasi lulus':'Perlu investigasi ulang')+'</h3><p class="mint">+'+v.xpEarned+' XP · '+(v.correctVerdict?'Keputusan tepat':'Keputusan belum tepat')+'</p></div></div><div class="rubric">'+v.rubric.map(t=>'<div>'+escape(t)+'</div>').join('')+'</div><div class="find-card"><strong>CATATAN EVALUATOR</strong><p>'+escape(v.feedback)+'</p></div><p class="muted">'+(v.passed?'Kasus berikutnya terbuka bila masih tersedia.':'Ulangi kasus dari papan misi. Target kelulusan 70/100.')+' XP hanya bertambah ketika skor terbaik meningkat.</p><div class="modal-actions"><a class="button secondary" href="api/report?id='+r.runId+'" download>Unduh laporan TXT ↓</a><button class="button primary" data-missions>Papan misi →</button></div>');}
 function profile(){const p=state.progress;modal('Identitas investigator','PROFIL PERSONEL','<div class="info-strip"><strong>'+escape(state.user.displayName)+'</strong><br>@'+escape(state.user.username)+' · '+grades[Math.min(p.level-1,3)]+'</div><div class="profile-stats"><div><strong>'+p.level+'</strong><small>LEVEL</small></div><div><strong>'+p.xp+'</strong><small>TOTAL XP</small></div><div><strong>'+Object.values(p.bestScores).filter(s=>s>=70).length+'/3</strong><small>KASUS LULUS</small></div></div><p>Progres, catatan tersimpan, riwayat run, dan posisi disimpan di SQLite. Identitas ini digunakan untuk semua laporan investigasi.</p><div class="modal-actions"><a class="button secondary" href="riwayat">Lihat riwayat laporan</a><button class="button danger" data-logout>Keluar akun</button></div>');}
 function help(){modal('Panduan lapangan','MANUAL PERSONEL / CYBERCASE','<div class="info-strip">Misi: telusuri bukti digital dan berikan keputusan yang dapat dipertanggungjawabkan.</div><ol><li><strong>Terima kasus.</strong> Klik papan bukti di dinding kanan atas, atau dekati dan tekan E.</li><li><strong>Wawancarai NPC.</strong> Raka ada di dekat rak server kiri, Sari di tengah kantor, Naya di sebelah kanan.</li><li><strong>Periksa workstation.</strong> Terminal Log di kiri tengah, Meja Berkas di kiri bawah, dan Terminal Jaringan di tengah kanan. Klik objeknya, lalu Analisis.</li><li><strong>Tinjau jurnal.</strong> Tekan J untuk temuan, catatan pribadi, dan riwayat laporan.</li><li><strong>Kirim kesimpulan.</strong> Klik meja pimpinan di belakang tengah. Pilih verdict, rujuk bukti, dan jelaskan alasan serta tindakan.</li></ol><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> atau panah: bergerak · <kbd>E</kbd>: interaksi · <kbd>J</kbd>: jurnal · <kbd>Esc</kbd>: tutup.</p><p>Skor ≥70 membuka kasus berikutnya. XP = 5 × jumlah skor terbaik; naik level setiap 500 XP. Mengulang tanpa memperbaiki skor tidak menambah XP.</p><p class="muted">Game latihan edukasi. Semua data, tokoh, dan insiden fiktif; IP eksternal menggunakan rentang dokumentasi.</p>');}
-$('modalContent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;action(b,async()=>{if(b.dataset.start){setState(await api('start',{caseId:b.dataset.start}));closeModal();toast('Briefing diterima. Temui '+names[state.active.npc].split(' · ')[0]+' dan periksa tiga workstation.');}
+$('modalContent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.matches('#loginLab [type=submit]'))return;action(b,async()=>{if(b.dataset.start){setState(await api('start',{caseId:b.dataset.start}));closeModal();toast('Briefing diterima. Temui '+names[state.active.npc].split(' · ')[0]+' dan periksa tiga workstation.');}
+else if(b.dataset.loginLab)loginLab();
 else if(b.dataset.inspect)await inspect(b.dataset.inspect);
 else if(b.dataset.analyze){const found=state.active.evidences.find(e=>e.id===b.dataset.analyze);if(!found.analyzed){setState(await api('analyze',{evidenceId:b.dataset.analyze}));toast('Temuan baru dicatat ke jurnal.');}journal();}
 else if(b.dataset.station)station(b.dataset.station);

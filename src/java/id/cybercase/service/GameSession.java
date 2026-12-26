@@ -135,6 +135,8 @@ public final class GameSession {
         e.getTitle(),
         "source",
         e.getSource(),
+        "summary",
+        e.getSummary(),
         "raw",
         e.getRaw(),
         "station",

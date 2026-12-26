@@ -79,6 +79,7 @@ public final class GameServlet extends HttpServlet {
         break;
       case "/logout":
       case "/start":
+      case "/simulate-login":
       case "/inspect":
       case "/analyze":
       case "/interview":
@@ -115,6 +116,18 @@ public final class GameServlet extends HttpServlet {
         break;
       case "/start":
         result = game.start(investigator, field(data, "caseId", 40));
+        break;
+      case "/simulate-login":
+        JsonNode failures = data.path("failures");
+        if (!failures.isIntegralNumber() || !failures.canConvertToInt()
+            || !data.path("success").isBoolean()) {
+          throw new ApiException(400, "Masukkan jumlah login gagal dalam bilangan bulat.");
+        }
+        LogEvidence sample = LogEvidence.simulateLogin(
+            field(data, "ip", 15), failures.intValue(), data.get("success").booleanValue());
+        Finding resultLog = sample.analyze().get(0);
+        result = Map.of("summary", sample.getSummary(), "raw", sample.getRaw(),
+            "severity", resultLog.getSeverity(), "explanation", resultLog.getExplanation());
         break;
       case "/inspect":
         result = game.inspect(investigator, field(data, "evidenceId", 40));

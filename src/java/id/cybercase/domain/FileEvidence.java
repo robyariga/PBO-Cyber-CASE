@@ -20,6 +20,11 @@ public final class FileEvidence extends Evidence {
   }
 
   @Override
+  public String getSummary() {
+    return getTitle() + " / signature " + signature;
+  }
+
+  @Override
   public List<Finding> analyze() {
     return List.of(
         finding(

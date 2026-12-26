@@ -7,7 +7,12 @@ public abstract class Evidence {
   private final String id, title, source, raw, station;
 
   protected Evidence(String id, String title, String source, String raw, String station) {
-    this.id = id;
+    if (id == null || id.isBlank() || title == null || title.isBlank()
+        || source == null || source.isBlank() || raw == null || raw.isBlank()
+        || station == null || station.isBlank()) {
+      throw new IllegalArgumentException("ID, judul, sumber, isi, dan lokasi bukti wajib diisi.");
+    }
+    this.id = id.strip();
     this.title = title;
     this.source = source;
     this.raw = raw;
@@ -33,6 +38,8 @@ public abstract class Evidence {
   public String getStation() {
     return station;
   }
+
+  public abstract String getSummary();
 
   public abstract List<Finding> analyze();
 

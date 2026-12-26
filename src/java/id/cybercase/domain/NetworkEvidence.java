@@ -20,6 +20,11 @@ public final class NetworkEvidence extends Evidence {
   }
 
   @Override
+  public String getSummary() {
+    return getTitle() + " / " + bytesSent + " byte";
+  }
+
+  @Override
   public List<Finding> analyze() {
     if (!approvedDestination && bytesSent > 100_000_000)
       return List.of(

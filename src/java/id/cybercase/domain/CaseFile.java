@@ -1,5 +1,6 @@
 package id.cybercase.domain;
 
+import java.util.HashSet;
 import java.util.List;
 
 public final class CaseFile {
@@ -32,6 +33,12 @@ public final class CaseFile {
     this.npc = npc;
     this.npcDialog = npcDialog;
     this.evidences = List.copyOf(evidences);
+    var ids = new HashSet<String>();
+    for (Evidence item : this.evidences) {
+      if (!ids.add(item.getId())) {
+        throw new IllegalArgumentException("ID bukti dalam satu kasus harus unik.");
+      }
+    }
   }
 
   public String getId() {
