@@ -46,6 +46,17 @@ for(const [id,positions,chairs] of [
   });
 }
 
+test('Clicking the current marker selects its destination, including the NPC above the desk',()=>{
+  const {world}=office(500,550);
+  for(const [id,x,y] of [['board',830,91],['raka',340,168],['sari',535,368],['naya',970,283],
+                          ['logs',225,286],['network',715,283],['files',245,466],['report',570,161]]){
+    world.quest=id;
+    assert.equal(OBJECTS.find(o=>world.hit(o,{x,y}))?.id,id);
+  }
+  world.quest='journal';
+  assert.equal(OBJECTS.find(o=>world.hit(o,{x:340,y:168})),undefined);
+});
+
 test('Nearby colleagues, other desks and empty floor keep their own interactions',()=>{
   for(const [x,y,id] of [[340,285,'raka'],[930,390,'naya'],[535,490,'sari'],
                          [430,570,'files'],[570,335,'report'],[830,280,'board']]){

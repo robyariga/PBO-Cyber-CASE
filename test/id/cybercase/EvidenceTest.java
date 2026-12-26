@@ -54,6 +54,7 @@ public class EvidenceTest {
     Evidence four = LogEvidence.simulateLogin("192.0.2.10", 4, false);
     assertEquals(Severity.LOW, four.analyze().get(0).getSeverity());
     assertTrue(four.getSummary().contains("4 login gagal"));
+    assertTrue(four.getRaw().matches("\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d WIB src=.*"));
     assertEquals(Severity.MEDIUM,
         LogEvidence.simulateLogin("192.0.2.10", 5, false).analyze().get(0).getSeverity());
     assertEquals(Severity.HIGH,

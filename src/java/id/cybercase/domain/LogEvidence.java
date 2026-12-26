@@ -1,9 +1,14 @@
 package id.cybercase.domain;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 public final class LogEvidence extends Evidence {
   public static final int LOGIN_THRESHOLD = 5;
+  private static final DateTimeFormatter LOG_TIME =
+      DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss 'WIB'").withZone(ZoneId.of("Asia/Jakarta"));
   private final int failedAttempts;
   private final boolean successfulLogin;
   private final String simulationIp;
@@ -40,7 +45,7 @@ public final class LogEvidence extends Evidence {
       }
     }
     String address = ip.strip();
-    String raw = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+    String raw = LOG_TIME.format(Instant.now())
         + " src=" + address + " failed=" + failures + " success=" + success;
     return new LogEvidence("sim-login", "Simulasi login", "Terminal Log", raw, "logs", failures, success, address);
   }

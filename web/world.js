@@ -27,7 +27,10 @@ const BLOCKS=[
 const W=1152,H=704;
 const INTERACTION_RADIUS=76;
 function chairDepth(o,x){
- return o.chairs?.some(([left,right])=>x>=left&&x<=right)?30:0;
+  return o.chairs?.some(([left,right])=>x>=left&&x<=right)?30:0;
+}
+function marker(o){
+  return {x:o.box[0]+o.box[2]/2,y:o.kind==='npc'?o.y-114:o.box[1]-16};
 }
 // Ukur jarak kaki pemain ke tepi meja tanpa memperlebar penghalang di lorong kursi.
 function deskDistance(o,p){
@@ -57,6 +60,11 @@ export class World{
  point(e){const b=this.canvas.getBoundingClientRect();return{x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height};}
  hit(o,p){
   const [x,y,w,h]=o.box;
+  if(this.enabled&&o.id===this.quest){
+    const badge=marker(o);
+    if(Math.abs(p.x-badge.x)<=18&&Math.abs(p.y-badge.y-7)<=18)return true;
+    if(o.kind==='npc'&&Math.abs(p.x-o.x)<=26&&p.y>=o.y-96&&p.y<=o.y+22)return true;
+  }
   // Klik di celah kedua meja mengarahkan pemain ke lorong.
   if(p.x>=NETWORK_LEFT-FOOT_HALF_WIDTH&&p.x<=REPORT_RIGHT+FOOT_HALF_WIDTH&&p.y>REPORT_BOTTOM&&p.y<NETWORK_TOP)return false;
   // Sertakan kaki kursi di bawah meja, sisakan lantai untuk berjalan.
@@ -155,7 +163,14 @@ export class World{
   for(const [id,label]of [['raka','RAKA'],['sari','SARI'],['naya','NAYA']]){const o=OBJECTS.find(a=>a.id===id);this.rect(c,o.x-19,o.y+9,38,14,'#192337e8');this.text(c,label,o.x-12,o.y+19,'#dcefff',8);}
   if(this.enabled){const p=this.player;this.rect(c,p.x-22,p.y-115,44,17,'#16223be8');this.rect(c,p.x-22,p.y-115,44,2,'#62e9f3');this.text(c,'KAMU',p.x-13,p.y-103,'#dffcff',9);}
   const near=this.enabled&&!this.callbacks.blocked()?this.nearest():null;
-  for(const o of OBJECTS){const relevant=o.id==='board'&&!this.quest||o.id==='report'&&this.quest?.analyzedCount>=2||this.quest?.npc===o.id&&!this.quest?.interviewed||this.quest?.evidences?.some(e=>e.station===o.id&&!e.analyzed);if(relevant){const py=o.box[1]-10+Math.round(Math.sin(this.time*3)*3);this.rect(c,o.box[0]+o.box[2]/2-3,py,6,6,'#e9c68a');this.rect(c,o.box[0]+o.box[2]/2-1,py+7,2,2,'#e9c68a');}
+  for(const o of OBJECTS){
+    if(this.enabled&&o.id===this.quest){
+      const {x:px,y}=marker(o);
+      const py=y+Math.round(Math.sin(this.time*3)*3);
+      this.rect(c,px-7,py-3,14,20,'#251c18');
+      this.rect(c,px-2,py,4,8,'#ffdc86');
+      this.rect(c,px-2,py+10,4,4,'#ffdc86');
+    }
     if(near?.id===o.id||this.hover?.id===o.id){const [x,y,w,h]=o.box;c.strokeStyle='#a4efd0';c.lineWidth=2;c.setLineDash([5,5]);c.strokeRect(x-4,y-5,w+8,h+9);c.setLineDash([]);}
   }
   if(this.path.length){const p=this.path[this.path.length-1];c.strokeStyle='#93e1c5';c.lineWidth=2;c.beginPath();c.ellipse(p.x,p.y,10,5,0,0,Math.PI*2);c.stroke();}

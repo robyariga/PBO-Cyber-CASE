@@ -9,11 +9,12 @@
   <div class="scene-top"><span><i class="status-dot"></i> UNIT SIBER</span><span id="roomName">AREA INVESTIGASI</span></div>
   <div class="canvas-wrap">
     <canvas id="world" width="1152" height="704" tabindex="0" aria-label="Gunakan WASD atau tombol panah untuk berjalan. Tekan E untuk berinteraksi atau klik langsung objek di kantor."></canvas>
-    <div class="scene-tag">JAKARTA <span></span></div>
+    <div class="scene-tag">JAKARTA · WIB <span></span></div>
     <div id="interactHint" class="interact-hint" hidden><kbd>E</kbd><span></span></div>
     <div class="scene-vignette"></div><div id="dialogue" class="dialogue" hidden></div>
   </div>
   <div class="scene-bottom"><span><i class="mint-dot"></i> <span id="saveStatus">Progres tersimpan otomatis</span></span><span>POSISI / <span id="coords">180 : 370</span></span></div>
+  <div id="mobileStep" role="status"></div>
 </section>
 <aside class="case-sidebar"><div class="sidebar-label"><span>CATATAN KASUS</span><span>◈</span></div><div id="questPanel"></div><div class="xp-card"><div><span>PROGRES INVESTIGATOR</span><strong id="levelLabel">LV. 01</strong></div><div class="xp-track"><i id="xpFill"></i></div><small id="xpLabel">0 / 500 XP</small></div><button class="button secondary full" id="missionBtn">▤ &nbsp; Papan misi <span>↗</span></button></aside></div>
 <footer class="controlbar"><div><kbd>W</kbd><span class="keys-inline"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Bergerak</span><b></b><kbd>E</kbd><span>Interaksi</span><b></b><kbd>J</kbd><span>Jurnal</span><b></b><kbd>Esc</kbd><span>Tutup</span></div><span class="control-tip">Klik lantai untuk berjalan · Klik objek untuk memeriksa</span></footer>
@@ -23,7 +24,7 @@
   <div class="auth-art">
     <div class="eyebrow">SIMULASI FORENSIK DIGITAL</div>
     <h2>Setiap jejak<br> punya <em>cerita.</em></h2>
-    <p>Periksa bukti, wawancarai saksi, lalu jelaskan apa yang terjadi dan bagaimana kamu mengetahuinya.</p>
+    <p>Wawancarai saksi, periksa bukti, lalu jelaskan apa yang terjadi dan bagaimana kamu mengetahuinya.</p>
     <div class="auth-case">◈ &nbsp; 3 KASUS &nbsp; / &nbsp; LOG, JARINGAN, DAN BERKAS</div>
     <div class="auth-preview"><span class="terminal-light"></span><pre>CYBERCASE // UNIT FORENSIK
 &gt; Arsip kasus siap.
@@ -46,5 +47,11 @@
   </div>
 </section>
 <div id="modalBackdrop" class="modal-backdrop" hidden><section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-heading"><div><p class="eyebrow" id="modalEyebrow"></p><h2 id="modalTitle"></h2></div><button id="closeModal" class="close-btn" aria-label="Tutup dialog">×</button></div><div id="modalContent"></div></section></div>
+<dialog id="termDialog" aria-labelledby="termTitle" aria-describedby="termMeaning">
+  <p class="eyebrow">KAMUS FORENSIK</p>
+  <h2 id="termTitle"></h2>
+  <p id="termMeaning"></p>
+  <button type="button" id="closeTerm" class="button primary" autofocus>Mengerti</button>
+</dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 </body></html>

@@ -38,7 +38,7 @@ input,textarea,select{background:#101a2b;border-color:#536782;color:#f5f8ff}inpu
 
 
 .login-lab .lab-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
-.login-lab label{display:block;color:#dbeff0;font-size:14px}
+.login-lab label,.lab-input{display:block;color:#dbeff0;font-size:14px;min-width:0}
 .login-lab label:last-child{grid-column:1/-1}
 .login-lab :is(input,select):focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 .login-lab .lab-result{margin-top:20px;padding:16px;border-left:4px solid var(--mint);background:#0c1826;line-height:1.55;overflow-wrap:anywhere}
@@ -61,8 +61,12 @@ input,textarea,select{background:#101a2b;border-color:#536782;color:#f5f8ff}inpu
 .metadata>*{display:flex;align-items:flex-start;gap:10px;border-bottom:1px solid #465571;padding:10px;margin:0;font-size:12px;color:#b4c6df}
 .metadata strong{display:block;color:var(--text)}
 .metadata label,details summary,.citation{cursor:pointer}
-.metadata label:hover,.metadata label:has(:checked){background:#213c4b}
-.metadata label:has(:checked) strong,details summary{color:var(--mint)}
+.metadata>div,.citation{position:relative}
+.metadata label,.citation label::after{content:"";position:absolute;inset:0;cursor:pointer;margin:0}
+.citation label{font:inherit;color:inherit;margin:0}
+.metadata :is(input,button),.citation :is(input,button){position:relative;z-index:1}
+.metadata div:has(label):hover,.metadata div:has(:checked){background:#213c4b}
+.metadata div:has(:checked) strong,details summary{color:var(--mint)}
 .metadata input{width:16px;height:16px;flex:none;margin:3px 0;accent-color:var(--mint)}
 .metadata input:focus-visible,.citation input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 .find-card p,.citation small{white-space:pre-line}
@@ -89,4 +93,40 @@ input,textarea,select{background:#101a2b;border-color:#536782;color:#f5f8ff}inpu
  .notebook-tabs button{padding:7px 9px}
  .citation{align-items:flex-start}
  .citation input{margin-top:3px}
+}
+
+/* Arahan utama mengikuti tanda seru emas di kantor. */
+#questPanel .quest-line{border:0;border-left:3px solid var(--gold);padding:9px 12px;background:#292e40;margin:16px 0}
+.quest-line>strong{display:block;font-size:10px;letter-spacing:1px;margin-bottom:4px}
+.nav.next-action{color:var(--gold)}
+.nav.next-action::before{content:'!';font-weight:900;margin-right:6px}
+#mobileStep{display:none}
+@media(max-width:820px){
+ #mobileStep{display:block;padding:12px 16px 0;color:var(--gold);font-size:13px;line-height:1.45}
+}
+.tour>p:first-child{margin-top:0}
+.tour-office{position:relative;background:url('./office-25d.png') center/100% 100%;aspect-ratio:1672/941;border:1px solid #6882a5;overflow:hidden}
+.tour-board{position:absolute;left:62%;top:13%;width:19%;height:23%;border:3px solid var(--gold);background:transparent;box-shadow:0 0 0 800px #0508168c;padding:0}
+.tour-board span{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--gold);color:#142031;white-space:nowrap;font-size:12px;font-weight:700;padding:3px 12px}
+.tour-board:hover,.tour-board:focus-visible{border-color:var(--mint)}
+.tour strong{color:var(--mint)}
+.tour-log{display:grid;gap:10px}
+.tour-log button{background:#101827;border:1px solid #547596;color:#c1f4e0;font:14px Consolas,monospace;text-align:left;padding:16px}
+.tour-log button:hover,.tour-log button:focus-visible{border-color:var(--mint);background:#213c4b}
+#tourFeedback{color:var(--gold)}
+#modalContent>[data-tour]{margin-bottom:18px}
+.term{white-space:nowrap}
+/* Naikkan simbol saja agar area ketuk tetap 24 × 24 tanpa merenggangkan baris. */
+.term [data-term]{display:inline-grid;place-items:center;vertical-align:middle;width:24px;height:24px;margin:-6px -5px -6px -4px;padding:0;border:0;background:none;color:var(--mint);cursor:help;letter-spacing:0}
+.term [data-term]::before{content:'ⓘ';font:700 11px/1 Arial,sans-serif;position:relative;top:-5px}
+.term [data-term]:focus-visible{outline-offset:-3px}
+.term [data-term]:hover,.term [data-term]:focus-visible{color:var(--gold)}
+.glossary{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--text)}
+#termDialog{margin:auto;width:min(410px,90vw);background:#19243c;color:var(--text);padding:24px;border:2px solid #7993bb;border-radius:8px}
+#termDialog::backdrop{background:#050b14bf}
+#termTitle{margin:8px 0;color:var(--mint)}
+#termMeaning{font-size:14px;line-height:1.7;margin:12px 0 20px}
+@media(max-width:520px){
+ .tour-board{min-height:44px}
+ .tour-log button{font-size:13px}
 }
