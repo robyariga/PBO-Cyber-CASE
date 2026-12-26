@@ -1,5 +1,6 @@
 package id.cybercase.service;
 
+import id.cybercase.domain.EvaluationResult;
 import id.cybercase.domain.Finding;
 import id.cybercase.domain.InvestigationReport;
 import id.cybercase.domain.Investigator;
@@ -45,7 +46,21 @@ public final class ReportService {
         + report.substring(end);
   }
 
-  void saveSnapshot(Investigator investigator, long runId) {
-    repository.saveReport(runId, generate(investigator, runId));
+  void saveSnapshot(Investigator investigator, long runId, EvaluationResult result) {
+    repository.saveReport(runId, generate(investigator, runId) + evaluationText(result));
+  }
+
+  static String evaluationText(EvaluationResult result) {
+    StringBuilder text = new StringBuilder("\nRINCIAN SKOR\n")
+        .append(String.join("\n", result.getRubric())).append('\n');
+    boolean heading = false;
+    for (var item : result.getBreakdown()) {
+      if (item.advice().isBlank()) continue;
+      if (!heading) text.append("\nHAL YANG PERLU DIPERBAIKI\n");
+      heading = true;
+      text.append(item.label()).append(" (kurang ").append(item.maximum() - item.points())
+          .append(" poin)\n").append(item.advice()).append("\n\n");
+    }
+    return text.append("\nPEMBAHASAN KASUS\n").append(result.getFeedback()).append('\n').toString();
   }
 }

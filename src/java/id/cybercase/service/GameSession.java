@@ -198,17 +198,10 @@ public final class GameSession {
           String caseId = inv.getCaseFile().getId();
           int best = before.getBestScores().getOrDefault(caseId, 0);
           int earned = Math.max(0, result.getScore() - best) * 5;
-          result =
-              new EvaluationResult(
-                  result.getScore(),
-                  result.isPassed(),
-                  result.isCorrectVerdict(),
-                  earned,
-                  result.getFeedback(),
-                  result.getRubric());
+          result = result.withXpEarned(earned);
           db.closeRun(inv.getId(), verdict, reason, result, citations);
           db.saveBestScore(u.getId(), caseId, result.getScore());
-          reports.saveSnapshot(u, inv.getId());
+          reports.saveSnapshot(u, inv.getId(), result);
           return Map.of("result", result, "runId", inv.getId(), "state", state(u));
         });
   }

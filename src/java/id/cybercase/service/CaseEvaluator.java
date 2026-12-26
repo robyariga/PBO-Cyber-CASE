@@ -2,6 +2,7 @@ package id.cybercase.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import id.cybercase.domain.*;
+import id.cybercase.domain.EvaluationResult.Criterion;
 import java.util.*;
 
 public final class CaseEvaluator {
@@ -23,29 +24,58 @@ public final class CaseEvaluator {
     inv.getFindings().forEach(f -> collected.add(f.getEvidenceId()));
     int analysis = collected.size() * 10;
     int cited = (int) citations.stream().filter(collected::contains).count() * 5;
+    List<String> missing = new ArrayList<>(), unquoted = new ArrayList<>();
+    for (Evidence item : inv.getCaseFile().getEvidences()) {
+      if (!collected.contains(item.getId())) missing.add("“" + item.getTitle() + "”");
+      else if (!citations.contains(item.getId())) unquoted.add("“" + item.getTitle() + "”");
+    }
     int concepts = 0;
+    List<String> hints = new ArrayList<>();
     String normalized = reason.toLowerCase(Locale.ROOT);
-    for (JsonNode group : key.path("concepts")) {
+    JsonNode groups = key.path("concepts");
+    for (int i = 0; i < groups.size(); i++) {
+      JsonNode group = groups.path(i);
+      boolean found = false;
       for (JsonNode word : group) {
         if (normalized.contains(word.asText())) {
-          concepts++;
+          found = true;
           break;
         }
       }
+      if (found) concepts++;
+      else hints.add(key.path("conceptHints").path(i).asText(
+          "Jelaskan kaitan “" + group.path(0).asText() + "” dengan bukti yang kamu pilih."));
     }
-    int rationale = concepts * 5;
-    int score = analysis + cited + (interviewed ? 5 : 0) + (correct ? 35 : 0) + rationale;
-    return new EvaluationResult(
-        score,
-        score >= 70,
-        correct,
-        0,
-        key.path("explanation").asText(),
-        List.of(
-            "Analisis bukti: " + analysis + "/30",
-            "Rujukan bukti: " + cited + "/15",
-            "Wawancara: " + (interviewed ? 5 : 0) + "/5",
-            "Keputusan: " + (correct ? 35 : 0) + "/35",
-            "Konsep dalam alasan: " + rationale + "/15"));
+    String npc = inv.getCaseFile().getNpc();
+    String name = npc.isBlank() ? "petugas terkait" : Character.toUpperCase(npc.charAt(0)) + npc.substring(1);
+    String citationsTip = unquoted.isEmpty() ? "" :
+        "Bukti yang sudah dianalisis tetapi belum dicentang: " + String.join(", ", unquoted) + ". ";
+    if (!missing.isEmpty()) citationsTip += "Bukti yang belum dianalisis juga belum bisa dirujuk. ";
+    String detected = concepts == 0 ? "Sistem belum menemukan kata kunci untuk konsep yang dinilai."
+        : "Sistem mengenali " + concepts + " dari " + groups.size() + " konsep lewat kata kunci.";
+    String rationaleTip = (correct ? "Keputusanmu sudah tepat. " : "") + detected
+        + " Coba jelaskan bagaimana setiap bukti mendukung kesimpulanmu.\n" + String.join("\n", hints);
+    return new EvaluationResult(correct, 0, key.path("explanation").asText(), List.of(
+        new Criterion("Analisis bukti", analysis, 30, missing.isEmpty() ? "" :
+            "Kamu belum menganalisis " + String.join(", ", missing)
+                + ". Buka bukti itu dan pilih “Analisis & catat temuan”."),
+        new Criterion("Rujukan bukti", cited, 15, cited == 15 ? "" :
+            citationsTip + "Di Meja Keputusan, centang setiap bukti yang mendukung alasanmu."),
+        new Criterion("Wawancara", interviewed ? 5 : 0, 5, interviewed ? "" :
+            "Kamu belum mewawancarai " + name + ". Cocokkan keterangannya dengan temuan di jurnal."),
+        new Criterion("Keputusan", correct ? 35 : 0, 35, correct ? "" :
+            "Kamu memilih “" + verdictLabel(verdict.name()) + "”. Bukti mendukung keputusan “"
+                + verdictLabel(key.path("answer").asText()) + "”. "
+                + "Bandingkan apa yang sudah terbukti dengan apa yang masih berupa dugaan."),
+        new Criterion("Kelengkapan alasan", concepts * 5, 15, hints.isEmpty() ? "" : rationaleTip)));
+  }
+
+  private static String verdictLabel(String verdict) {
+    return switch (verdict) {
+      case "CONFIRMED" -> "Terkonfirmasi";
+      case "SUSPICIOUS" -> "Mencurigakan";
+      case "INSUFFICIENT_EVIDENCE" -> "Bukti tidak cukup";
+      default -> verdict;
+    };
   }
 }

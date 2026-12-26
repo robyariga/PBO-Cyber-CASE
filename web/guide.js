@@ -44,6 +44,57 @@ export function explain(text){
   });
 }
 
+export const conclusionGuide=`
+  <section class="conclusion-guide info-strip">
+    <h3>Panduan menyusun kesimpulan</h3>
+    <ol id="conclusionSteps">
+      <li>Jelaskan aktivitas yang kamu temukan.</li>
+      <li>Sebutkan bukti yang mendukung temuan tersebut.</li>
+      <li>Jelaskan mengapa kamu memilih keputusan itu.</li>
+      <li>Sarankan tindakan yang perlu dilakukan.</li>
+    </ol>
+  </section>`;
+
+function scoreRow({label,points,maximum}){
+  const status=points===maximum?'full':points===0?'missed':'partial';
+  const mark={full:'✓',missed:'✗',partial:'◐'}[status];
+  return `<tr class="grade-${status}">
+    <th scope="row"><span aria-hidden="true">${mark}</span>${escape(label)}</th>
+    <td>${points}/${maximum}</td>
+  </tr>`;
+}
+
+function improvement({label,points,maximum,advice}){
+  const [summary,...tips]=advice.split('\n');
+  return `<div class="score-advice">
+    <h4>${escape(label)} <span>−${maximum-points} poin</span></h4>
+    <p>${explain(summary)}</p>
+    ${tips.length?`<ul>${tips.map(t=>`<li>${explain(t)}</li>`).join('')}</ul>`:''}
+  </div>`;
+}
+
+export function evaluationHtml(v,reason){
+  const gaps=v.breakdown.filter(item=>item.points<item.maximum);
+  return `<div class="score-display ${v.passed?'':'below-pass'}">
+    <div class="score-circle">${v.score}<small>DARI 100</small></div>
+    <div><p class="eyebrow">SKOR AKHIR</p>
+      <h3>${v.passed?'Investigasi lulus':'Skor belum mencapai 70'}</h3>
+      <span>+${v.xpEarned} XP · ${v.correctVerdict?'Keputusan tepat':'Keputusan belum tepat'}</span>
+    </div>
+  </div>
+  <table class="score-table" aria-label="Rincian skor investigasi">
+    <tbody>${v.breakdown.map(scoreRow).join('')}</tbody>
+  </table>
+  ${gaps.length?`<section class="improvements"><h3>Hal yang perlu diperbaiki</h3>
+    ${gaps.map(improvement).join('')}</section>`:
+    '<p class="info-strip">Semua poin berhasil kamu raih. Kamu sudah menganalisis dan merujuk seluruh bukti, mewawancarai petugas, serta mengambil keputusan yang tepat.</p>'}
+  <details class="case-review" ${v.correctVerdict?'':'open'}>
+    <summary>Bandingkan jawabanmu dengan pembahasan kasus</summary>
+    <h4>Alasanmu</h4><p class="submitted-reason">${escape(reason)}</p>
+    <h4>Pembahasan kasus</h4><p>${explain(v.feedback)}</p>
+  </details>`;
+}
+
 export function tutorialPage(step,resume){
   const pages=[
     ['Temukan Papan misi',`

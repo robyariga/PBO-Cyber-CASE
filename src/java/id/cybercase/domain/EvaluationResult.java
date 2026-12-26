@@ -3,34 +3,34 @@ package id.cybercase.domain;
 import java.util.List;
 
 public final class EvaluationResult {
-  private final int score;
-  private final boolean passed;
+  public record Criterion(String label, int points, int maximum, String advice) {}
+
   private final boolean correctVerdict;
   private final int xpEarned;
   private final String feedback;
-  private final List<String> rubric;
+  private final List<Criterion> breakdown;
 
   public EvaluationResult(
-      int score,
-      boolean passed,
       boolean correctVerdict,
       int xpEarned,
       String feedback,
-      List<String> rubric) {
-    this.score = score;
-    this.passed = passed;
+      List<Criterion> breakdown) {
     this.correctVerdict = correctVerdict;
     this.xpEarned = xpEarned;
     this.feedback = feedback;
-    this.rubric = rubric;
+    this.breakdown = List.copyOf(breakdown);
+  }
+
+  public EvaluationResult withXpEarned(int earned) {
+    return new EvaluationResult(correctVerdict, earned, feedback, breakdown);
   }
 
   public int getScore() {
-    return score;
+    return breakdown.stream().mapToInt(Criterion::points).sum();
   }
 
   public boolean isPassed() {
-    return passed;
+    return getScore() >= 70;
   }
 
   public boolean isCorrectVerdict() {
@@ -45,7 +45,14 @@ public final class EvaluationResult {
     return feedback;
   }
 
+  public List<Criterion> getBreakdown() {
+    return breakdown;
+  }
+
+  // Pertahankan daftar teks untuk klien lama dan laporan TXT.
   public List<String> getRubric() {
-    return rubric;
+    return breakdown.stream()
+        .map(c -> c.label() + ": " + c.points() + "/" + c.maximum())
+        .toList();
   }
 }

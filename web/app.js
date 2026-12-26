@@ -1,5 +1,5 @@
 import {World} from './world.js';
-import {nextStep,stations,escape,explain,glossary,tutorialPage} from './guide.js';
+import {nextStep,stations,escape,explain,glossary,tutorialPage,conclusionGuide,evaluationHtml} from './guide.js';
 const appUrl = new URL('./', import.meta.url);
 const visualTheme=document.createElement('link');
 visualTheme.rel='stylesheet';visualTheme.href=new URL('style25.css', appUrl).href;document.head.appendChild(visualTheme);
@@ -416,7 +416,6 @@ modal('Jurnal kasus',a&&tab!=='history'?a.title:'ARSIP INVESTIGASI',tabs+content
 const draftKey=()=>state?'verdict-'+state.user.id+'-'+state.active?.id:'';
 function verdict(){const a=state.active;if(a.analyzedCount<2){toast(guidance().text);return;}let draft={};try{draft=JSON.parse(sessionStorage.getItem(draftKey())||'{}');}catch{}
 modal('Susun kesimpulan','MEJA KEPUTUSAN / '+a.title,`
-  <div class="info-strip">Pilih keputusan dan centang minimal satu bukti pendukung. Jelaskan hubungan antartemuan dan usulkan tindakan selanjutnya.</div>
   <form id="verdictForm">
     <label>Keputusan<select id="verdictSelect" required>
       <option value="">Pilih kesimpulan…</option>
@@ -424,16 +423,18 @@ modal('Susun kesimpulan','MEJA KEPUTUSAN / '+a.title,`
       <option value="SUSPICIOUS">Mencurigakan — perlu pemeriksaan lanjutan</option>
       <option value="INSUFFICIENT_EVIDENCE">Bukti tidak cukup — indikasi belum jelas</option>
     </select></label>
-    <div class="objective-label">BUKTI PENDUKUNG</div>
+    <div class="objective-label">BUKTI PENDUKUNG · PILIH MINIMAL SATU</div>
     ${a.evidences.filter(e=>e.analyzed).map((e,i)=>`<div class="citation">
       <input type="checkbox" name="citation" id="citation-${i}" value="${escape(e.id)}" ${draft.citations?.includes(e.id)?'checked':''}>
       <span><label for="citation-${i}">${escape(e.id)} · ${escape(e.title)}</label>
         <small>${explain(a.findings.find(f=>f.evidenceId===e.id)?.explanation)}</small></span></div>`).join('')}
+    ${conclusionGuide}
     <label>Alasan dan tindakan lanjutan (30–2.000 karakter)
-      <textarea id="reasonInput" minlength="30" maxlength="2000" required rows="5" placeholder="Apa yang sudah terbukti? Apa yang masih perlu diperiksa?">${escape(draft.reason)}</textarea>
+      <textarea id="reasonInput" aria-describedby="conclusionSteps" minlength="30" maxlength="2000" required rows="5" placeholder="Saya menemukan … Bukti … menunjukkan … Karena itu, saya memilih … Saya menyarankan …">${escape(draft.reason)}</textarea>
     </label>
     <details><summary>Cara menghitung skor</summary>
-      <p>Analisis bukti: 30 poin. Rujukan: 15. Wawancara: 5. Keputusan: 35. Konsep dalam alasan: 15. Sistem menilai konsep berdasarkan kata kunci.</p>
+      <p>Setiap bukti yang dianalisis bernilai 10 poin dan setiap bukti yang dicentang bernilai 5 poin. Wawancara bernilai 5 poin dan keputusan yang tepat bernilai 35 poin.</p>
+      <p>Kelengkapan alasan bernilai 15 poin. Sistem mencari tiga konsep berdasarkan kata kunci. Setiap konsep yang dikenali bernilai 5 poin.</p>
     </details>
     <p class="muted">Setelah dikirim, keputusan ini tidak bisa diubah. Kamu bisa mengulang kasus dari Papan misi.</p>
     <div id="verdictError" class="form-error" role="alert"></div>
@@ -443,9 +444,31 @@ modal('Susun kesimpulan','MEJA KEPUTUSAN / '+a.title,`
 $('verdictSelect').value=draft.verdict||'';
 const saveDraft=()=>{try{sessionStorage.setItem(draftKey(),JSON.stringify({verdict:$('verdictSelect').value,reason:$('reasonInput').value,citations:[...document.querySelectorAll('[name=citation]:checked')].map(e=>e.value)}));}catch{}};
 $('verdictForm').oninput=saveDraft;$('verdictForm').onchange=saveDraft;
-$('verdictForm').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('[type=submit]');btn.disabled=true;const key=draftKey();try{const r=await api('submit',{verdict:$('verdictSelect').value,reason:$('reasonInput').value,citations:[...document.querySelectorAll('[name=citation]:checked')].map(e=>e.value)});sessionStorage.removeItem(key);setState(r.state);result(r);}catch(e){$('verdictError').textContent=e.message;}finally{if(btn.isConnected)btn.disabled=false;}};
+$('verdictForm').onsubmit=async e=>{
+  e.preventDefault();
+  const btn=e.target.querySelector('[type=submit]'),error=$('verdictError');
+  const key=draftKey(),reason=$('reasonInput').value;
+  btn.disabled=true;
+  try{
+    const r=await api('submit',{verdict:$('verdictSelect').value,reason,
+      citations:[...e.target.querySelectorAll('[name=citation]:checked')].map(box=>box.value)});
+    try{sessionStorage.removeItem(key);}catch{}
+    setState(r.state);
+    result(r,reason);
+  }catch(e){error.textContent=e.message;}
+  finally{if(btn.isConnected)btn.disabled=false;}
+};
 }
-function result(r){const v=r.result;beep(v.passed?660:220);modal(v.passed?'Kasus selesai':'Skor belum mencapai 70','HASIL INVESTIGASI #'+r.runId,'<div class="score-display"><div class="score-circle">'+v.score+'<small>DARI 100</small></div><div><h3>'+(v.passed?'Investigasi lulus':'Perlu investigasi ulang')+'</h3><p class="mint">+'+v.xpEarned+' XP · '+(v.correctVerdict?'Keputusan tepat':'Keputusan belum tepat')+'</p></div></div><div class="rubric">'+v.rubric.map(t=>'<div>'+escape(t)+'</div>').join('')+'</div><div class="find-card"><strong>CATATAN EVALUATOR</strong><p>'+explain(v.feedback)+'</p></div><p class="muted">'+(v.passed?'Laporan kasus ini tersedia di jurnal.':'Buka Papan misi untuk mencoba lagi.')+' XP hanya bertambah ketika skor terbaik meningkat.</p><div class="modal-actions"><a class="button secondary" href="api/report?id='+r.runId+'" download>Unduh laporan TXT ↓</a><button class="button primary" data-missions>Papan misi →</button></div>');}
+function result({result:v,runId},reason){
+  beep(v.passed?660:220);
+  modal('Hasil investigasi','EVALUASI KASUS / #'+runId,`
+    ${evaluationHtml(v,reason)}
+    <p class="muted">Laporan dan evaluasi tersimpan di jurnal. XP hanya bertambah jika skor terbaikmu meningkat.</p>
+    <div class="modal-actions">
+      <a class="button secondary" href="api/report?id=${runId}" download>Unduh laporan TXT ↓</a>
+      <button class="button primary" data-missions>Papan misi →</button>
+    </div>`);
+}
 function profile(){const p=state.progress;modal('Identitas investigator','PROFIL PERSONEL','<div class="info-strip"><strong>'+escape(state.user.displayName)+'</strong><br>@'+escape(state.user.username)+' · '+grades[Math.min(p.level-1,3)]+'</div><div class="profile-stats"><div><strong>'+p.level+'</strong><small>LEVEL</small></div><div><strong>'+p.xp+'</strong><small>TOTAL XP</small></div><div><strong>'+Object.values(p.bestScores).filter(s=>s>=70).length+'/3</strong><small>KASUS LULUS</small></div></div><p>Nama investigator ini tercantum di setiap laporan. Progres, posisi, catatan yang kamu simpan, dan riwayat kasus tersimpan di server CyberCase.</p><div class="modal-actions"><a class="button secondary" href="riwayat">Lihat riwayat laporan</a><button class="button danger" data-logout>Keluar akun</button></div>');}
 function tutorial(step=1){
  const page=tutorialPage(step,!!state.active);
@@ -462,6 +485,7 @@ function help(){
     <li><strong>Buka jurnal.</strong> Tekan J untuk membandingkan temuan. Kamu juga bisa menulis catatan dan mengunduh laporan kasus yang sudah selesai.</li>
     <li><strong>Kirim keputusan.</strong> Setelah menganalisis minimal dua bukti, buka Meja Keputusan di tengah atas. Pilih kesimpulan, centang bukti pendukung, lalu tulis alasanmu.</li>
   </ol>
+  ${conclusionGuide}
   <p><kbd>WASD</kbd> atau tombol panah untuk berjalan. Tekan <kbd>Esc</kbd> untuk menutup panel.</p>
   <p>Skor minimal 70 membuka kasus berikutnya. Setiap kenaikan satu poin pada skor terbaik memberi 5 XP. Kamu naik satu level setiap 500 XP.</p>
   <h3>Kamus forensik</h3>

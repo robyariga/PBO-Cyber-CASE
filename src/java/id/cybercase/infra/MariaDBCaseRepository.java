@@ -25,8 +25,11 @@ import java.util.Set;
 public final class MariaDBCaseRepository implements CaseRepository {
   private final ThreadLocal<Connection> currentTransaction = new ThreadLocal<>();
 
-  // SHA-256 konten bawaan versi 7771d07 dan 18e8d32. Jangan timpa skenario yang sudah disunting.
+  // Konten bawaan sebelum panduan evaluasi. Jangan timpa skenario yang sudah disunting.
   private static final Set<String> ORIGINAL_CASES = Set.of(
+      "7f12dfdc61172ef8761a11f82452d859404f7ede89e37406573e71601f61a2fb",
+      "74915dcc99642a013788d6af20eed985d080f82936942fcb7ad248d6fd69807c",
+      "7b402eec048c333ad1c3f0c366f201df6eece37bdf4c983a21fafd6e2e5743d7",
       "b11cf2e2fd8c9ab9343fe88c07d431e1259fec6ac869c748731ec284c9c2d600",
       "7f40759e4f7304b1f1e2d5da04e16eedf39c237c23e14f3ea53b3b938f2aec39",
       "60b48d1504d46db3d8b45ef564e0b74ed0052a6477b18bbb2fae560f7a4f4a45",
