@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {explain,glossary,nextStep,tutorialPage} from '../../web/guide.js';
+import {dialogueWords,wordDelay,explain,glossary,nextStep,tutorialPage} from '../../web/guide.js';
 
 const cases=JSON.parse(readFileSync(new URL('../../src/java/database/seed.json',import.meta.url),'utf8'));
 
@@ -41,6 +41,27 @@ test('Glossary annotates plain text once per term and escapes untrusted input',(
   }
   assert.equal(explain('<img src="x">'),'&lt;img src=&quot;x&quot;&gt;');
   assert.equal(explain('hashing'),'hashing');
+});
+
+test('Dialogue reveals each word intact, including times and IP addresses',()=>{
+  for(const {npcDialog} of cases){
+    const html=dialogueWords(npcDialog);
+    assert.equal(html.match(/class="waiting"/g).length,npcDialog.split(/\s+/).length);
+    assert.equal(html.replace(/<[^>]+>/g,''),npcDialog);
+  }
+  assert.match(dialogueWords(cases[0].npcDialog),/>203\.0\.113\.45<\/span>/);
+  assert.ok(wordDelay('Halo.')>wordDelay('Halo,'));
+  assert.ok(wordDelay('Halo,')>wordDelay('Halo'));
+  assert.ok(wordDelay('02.00')<wordDelay('Halo,'));
+});
+
+test('Dialogue escapes text and keeps one glossary button per term',()=>{
+  assert.equal(dialogueWords('<img>'),'<span class="waiting">&lt;img&gt;</span>');
+  for(const term of Object.keys(glossary)){
+    const html=dialogueWords(`“${term.toUpperCase()}”, ${term}.`);
+    assert.equal(html.split('data-term=').length,2);
+    assert.ok(html.includes(`data-term="${term}"`));
+  }
 });
 
 test('The short tutorial can be skipped and replayed during an investigation',()=>{

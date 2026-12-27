@@ -40,8 +40,37 @@ export function explain(text){
     const term=lookup.get(word.toLowerCase());
     if(seen.has(term))return word;
     seen.add(term);
-    return `<span class="term">${word}<button type="button" data-term="${term}" aria-label="Arti ${term}" aria-haspopup="dialog"></button></span>`;
+    return termLink(word,term);
   });
+}
+
+function termLink(word,term){
+  return `<span class="term">${word}<button type="button" data-term="${term}" aria-label="Arti ${term}" aria-haspopup="dialog"></button></span>`;
+}
+
+// Tampilkan tombol arti bersama kata terakhir dari istilah seperti "parent process".
+export function dialogueWords(text){
+  const line=escape(text);
+  const seen=new Set();
+  const links=new Map();
+  for(const match of line.matchAll(pattern)){
+    const term=lookup.get(match[0].toLowerCase());
+    if(seen.has(term))continue;
+    seen.add(term);
+    links.set(match.index+match[0].lastIndexOf(' ')+1,term);
+  }
+  return line.replace(/\S+/g,(word,start)=>{
+    const html=word.replace(/\w+/g,(part,offset)=>{
+      const term=links.get(start+offset);
+      return term?termLink(part,term):part;
+    });
+    return `<span class="waiting">${html}</span>`;
+  });
+}
+
+export function wordDelay(word){
+  const pause=/[.!?]$/.test(word)?175:/[,:;]$/.test(word)?85:0;
+  return 80+Math.min(word.length,10)*6+pause;
 }
 
 export const conclusionGuide=`

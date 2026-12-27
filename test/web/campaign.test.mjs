@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {achievements,badges,closingScene,victory} from '../../web/campaign.js';
+import {achievements,badges,victory} from '../../web/campaign.js';
 
 function game(score){
   const complete=score>=70;
@@ -26,9 +26,8 @@ test('Recap escapes the player name and highlights incomplete learning criteria'
   assert.match(achievements(game(95)),/Baca log/);
 });
 
-test('Team closing offers a skip and a final reward',()=>{
-  const cast={raka:'Raka',naya:'Naya',sari:'Sari'};
-  assert.match(closingScene(0,cast),/Lewati dialog/);
-  assert.match(closingScene(1,cast),/Naya/);
-  assert.match(closingScene(2,cast),/Lihat penghargaan/);
+test('Victory offers achievements and a return to the office without dialogue controls',()=>{
+  const html=victory(game(100));
+  assert.deepEqual([...html.matchAll(/data-finale="([^"]+)"/g)].map(match=>match[1]),['badges','office']);
+  assert.doesNotMatch(html,/pesan tim|lewati dialog/i);
 });

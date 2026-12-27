@@ -1,7 +1,7 @@
 import {World} from './world.js';
 import {GameSound} from './sound.js';
-import {farewell,closingScene,victory,achievements,countScore} from './campaign.js';
-import {nextStep,stations,escape,explain,glossary,tutorialPage,conclusionGuide,evaluationHtml} from './guide.js';
+import {victory,achievements,countScore} from './campaign.js';
+import {nextStep,stations,escape,explain,dialogueWords,wordDelay,glossary,tutorialPage,conclusionGuide,evaluationHtml} from './guide.js';
 const appUrl = new URL('./', import.meta.url);
 const visualTheme=document.createElement('link');
 visualTheme.rel='stylesheet';visualTheme.href=new URL('style25.css', appUrl).href;document.head.appendChild(visualTheme);
@@ -18,6 +18,7 @@ document.addEventListener('click',event=>{
  if(!button)return;
  event.preventDefault();
  event.stopPropagation();
+ revealDialogue();
  world.stop();
  sound.play('click');
  const term=button.dataset.term;
@@ -191,7 +192,38 @@ function closeModal(){
  $('toast').hidden=true;
  if(lastFocus?.isConnected)lastFocus.focus();else $('world').focus();
 }
-function closeDialogue(){dialogueOpen=false;$('dialogue').hidden=true;world.stop();}
+let typingTimer=null;
+function closeDialogue(){
+ clearTimeout(typingTimer);
+ typingTimer=null;
+ dialogueOpen=false;
+ $('dialogue').hidden=true;
+ world.stop();
+}
+function revealDialogue(){
+ if(!dialogueOpen)return;
+ clearTimeout(typingTimer);
+ typingTimer=null;
+ const bubble=$('dialogue');
+ bubble.querySelectorAll('.waiting').forEach(word=>word.classList.remove('waiting'));
+ const button=$('dialogueSkip');
+ if(button){
+   button.id='dialogueClose';
+   button.textContent='Mengerti · lanjutkan →';
+ }
+}
+function advanceDialogue(){
+ if(typingTimer!==null)return revealDialogue();
+ closeDialogue();
+ $('world').focus();
+}
+// Tangani E sebelum kontrol dunia agar satu tekanan tidak membuka dan menutup dialog sekaligus.
+window.addEventListener('keydown',event=>{
+ if(!dialogueOpen||termDialog.open||soundDialog.open||event.key.toLowerCase()!=='e')return;
+ event.preventDefault();
+ event.stopPropagation();
+ if(!event.repeat)advanceDialogue();
+},true);
 $('closeModal').onclick=closeModal;
 $('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal();});
 window.addEventListener('keydown',e=>{if(termDialog.open||soundDialog.open)return;if(e.key==='Escape'){if(dialogueOpen)closeDialogue();else if(modalOpen)closeModal();}if(e.key.toLowerCase()==='j'&&state&&!modalOpen&&!dialogueOpen&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();journal();}if(modalOpen&&e.key==='Tab'){const items=[...$('modal').querySelectorAll('button:not(:disabled),input,textarea,select,a[href]')].filter(e=>e.offsetParent!==null),first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
@@ -200,12 +232,13 @@ $('missionBtn').onclick=()=>state&&missions();
 $('journalBtn').onclick=()=>state&&journal();
 $('helpBtn').onclick=()=>state&&help();
 $('profileBtn').onclick=()=>state&&profile();
-$('mobileInteract').onclick=()=>dialogueOpen?closeDialogue():world.interact();
+$('mobileInteract').onclick=()=>dialogueOpen?advanceDialogue():world.interact();
 $('soundBtn').onclick=$('soundSwitch').onclick=()=>{
   changeSound('enabled',!sound.settings.enabled);
   sound.play('saved');
 };
 $('volumeBtn').onclick=()=>{
+  revealDialogue();
   world.stop();
   $('interactHint').hidden=true;
   soundDialog.showModal();
@@ -282,26 +315,47 @@ async function interact(o){
  if(!state)return;
  if(o.id==='board')return missions();
  if(o.kind==='npc'){
-  if(!state.active&&state.campaign.complete)return showDialogue(names[o.id],farewell[o.id]);
-  if(o.id!==state.active?.npc)return showDialogue(names[o.id],guidance().text);
+  if(!state.active&&state.campaign.complete)return toast(guidance().text);
+  if(o.id!==state.active?.npc)return showDialogue(o.id,guidance().text);
   const result=await api('interview',{npc:o.id});
   setState(result.state);
-  return showDialogue(names[o.id],result.dialog);
+  return showDialogue(o.id,result.dialog);
  }
  if(o.kind==='station')return station(o.id);
  if(!state.active&&state.campaign.complete&&o.kind==='report')return finale('recap');
  if(!state.active)return toast(guidance().text);
  if(o.kind==='report')verdict();
 }
-function showDialogue(name,text){
- sound.play('dialogue');
+function showDialogue(id,text){
+ clearTimeout(typingTimer);
  world.stop();
  dialogueOpen=true;
  $('interactHint').hidden=true;
- $('dialogue').innerHTML='<div class="dialogue-name">'+escape(name)+'</div><p>'+explain(text)+'</p><button class="button primary" id="dialogueClose">Mengerti · lanjutkan →</button>';
- $('dialogue').hidden=false;
- $('dialogueClose').onclick=()=>{closeDialogue();$('world').focus();};
- $('dialogueClose').focus();
+ const bubble=$('dialogue');
+ bubble.dataset.speaker=id;
+ bubble.innerHTML=`
+   <div class="dialogue-face" aria-hidden="true"></div>
+   <div class="dialogue-name">${escape(names[id])}</div>
+   <p>${dialogueWords(text)}</p>
+   <span id="dialogueDescription" hidden>${escape(names[id])}. ${escape(text)}</span>
+   <button class="button primary" id="dialogueSkip" aria-describedby="dialogueDescription">Tampilkan semua</button>`;
+ const button=$('dialogueSkip');
+ button.onclick=advanceDialogue;
+ bubble.querySelector('p').onclick=revealDialogue;
+ bubble.hidden=false;
+ bubble.scrollTop=0;
+ const words=bubble.querySelectorAll('.waiting');
+ let next=0;
+ function typeWord(){
+   const word=words[next++];
+   word.classList.remove('waiting');
+   sound.play('dialogue');
+   if(next===words.length)return revealDialogue();
+   typingTimer=setTimeout(typeWord,wordDelay(word.textContent));
+ }
+ if(!words.length||matchMedia('(prefers-reduced-motion: reduce)').matches)revealDialogue();
+ else typeWord();
+ button.focus({preventScroll:true});
 }
 function loginLab(){
   modal('Simulasi login','TERMINAL LOG / LATIHAN',`
@@ -565,17 +619,21 @@ $('verdictForm').onsubmit=async e=>{
 };
 }
 function result({result:v,runId,firstFinish},reason,levelUp){
-  sound.play(v.passed?'passed':'failed');
-  if(levelUp&&!firstFinish)sound.play('level',1.2);
-  modal(firstFinish?'Selamat, semua kasus tuntas!':'Hasil investigasi','EVALUASI KASUS / #'+runId,`
-    ${firstFinish?closingScene(0,names):''}
+  const evaluation=`
     ${levelUp?`<div class="info-strip">Naik ke level ${state.progress.level} · ${grades[Math.min(state.progress.level-1,3)]}</div>`:''}
     ${evaluationHtml(v,reason)}
     <p class="muted">Laporan dan evaluasi tersimpan di jurnal. XP hanya bertambah jika skor terbaikmu meningkat.</p>
     <div class="modal-actions">
       <a class="button secondary" href="api/report?id=${runId}" download>Unduh laporan TXT ↓</a>
-      ${firstFinish?'<button class="button primary" data-finale="1">Lanjutkan pesan tim →</button>':'<button class="button primary" data-missions>Papan misi →</button>'}
-    </div>`);
+      <button class="button primary" data-missions>Papan misi →</button>
+    </div>`;
+  if(firstFinish){
+    sound.play('campaign');
+    return showVictory(`<section class="final-evaluation"><h3>Evaluasi kasus terakhir · #${runId}</h3>${evaluation}</section>`);
+  }
+  sound.play(v.passed?'passed':'failed');
+  if(levelUp)sound.play('level',1.2);
+  modal('Hasil investigasi','EVALUASI KASUS / #'+runId,evaluation);
 }
 function profile(){
  const {user,progress:p,campaign:c}=state;
@@ -594,13 +652,10 @@ function profile(){
 function finale(page){
  if(page==='office')return closeModal();
  if(page==='badges')return modal('Pencapaian','PROFIL PERSONEL',achievements(state));
- if(!state.campaign.complete)return;
- if(['0','1','2'].includes(page)){
-   sound.play('dialogue');
-   return modal('Pesan dari rekan kerja','PENUTUP INVESTIGASI',closingScene(Number(page),names));
- }
- if(page==='win')sound.play('campaign');
- modal('Misi telah selesai','CYBERCASE / UNIT FORENSIK DIGITAL',victory(state));
+ if(page==='recap'&&state.campaign.complete)showVictory();
+}
+function showVictory(evaluation=''){
+ modal('Misi telah selesai','CYBERCASE / UNIT FORENSIK DIGITAL',victory(state)+evaluation);
  countScore($('campaignScore'),state.campaign.total);
 }
 function tutorial(step=1){

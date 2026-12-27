@@ -34,7 +34,6 @@ const cues={
   click:[[0,72,.065]],
   terminal:[[0,50,.16],[.055,69,.105],[.13,76,.21]],
   saved:[[0,74,.13],[.105,81,.28]],
-  dialogue:[[0,63,.075],[.085,68,.09],[.18,66,.095]],
   passed:[[0,57,.48],[0,62,.28],[.15,66,.3],[.3,69,.3],[.52,74,.66],[.52,66,.56]],
   failed:[[0,57,.3],[.2,53,.35],[.44,50,.66]],
   level:[[0,74,.2],[.105,78,.2],[.21,81,.25],[.315,88,.35],[.52,86,.72],[.52,78,.65]]
@@ -148,7 +147,13 @@ class Mixer {
 
   play(name,delay){
     const at=this.ctx.currentTime+delay,bus=this.buses.effects;
-    if(name==='step'){
+    if(name==='dialogue'){
+      // Ketukan tombol pendek dengan sedikit variasi bunyi mekanis.
+      const pitch=380+Math.random()*105;
+      this.rustle(at,3200,1250,.023,.078);
+      this.tone(bus,at+.002,pitch,.038,.039,'triangle',.002,pitch*.54);
+      this.rustle(at+.035,1760,870,.018,.032);
+    }else if(name==='step'){
       this.tone(bus,at,158+Math.random()*22,.12,.095,'sine',.005,65);
       this.rustle(at+.018,1050,350,.13,.075);
     }else if(name==='journal'){
@@ -159,7 +164,7 @@ class Mixer {
       this.rustle(at,620,2600,.33,.042);
     }else{
       for(const [offset,note,duration] of cues[name]){
-        const shape=name==='dialogue'||name==='terminal'?'triangle':'sine';
+        const shape=name==='terminal'?'triangle':'sine';
         this.tone(bus,at+offset,hz(note),duration,.075,shape);
       }
     }

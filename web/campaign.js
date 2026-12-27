@@ -1,11 +1,5 @@
 import {escape} from './guide.js';
 
-export const farewell={
-  raka:'Masih ingat jejak login di tengah malam? Kamu menelusuri apa yang terjadi setelah akun itu berhasil masuk. Di situlah petunjuk pentingnya.',
-  naya:'Transfer besar sempat membuat kita curiga. Kamu tahu kapan bukti cukup untuk mengambil keputusan dan kapan kita masih perlu bertanya.',
-  sari:'Dari nama berkas saja, siapa yang menyangka isinya berbeda? Ketiga laporanmu sudah masuk arsip. Selamat, Investigator!'
-};
-
 // Pixel emblems use the same palette as the trophy on the decision desk.
 const symbols={
   search:'M4 2h7v2H4zM2 4h2v7H2zm9 0h2v7h-2zM4 11h7v2H4zm7 0h3v3h-3zm3 3h3v3h-3z',
@@ -50,20 +44,6 @@ export function achievements(state){
     </div>`;
 }
 
-export function closingScene(index,names){
-  const cast=Object.keys(farewell),id=cast[index];
-  return `<section class="closing">
-    <div class="portrait ${id}" aria-hidden="true"></div>
-    <div><small>PESAN TIM · ${index+1}/${cast.length}</small>
-      <h3>${escape(names[id])}</h3><p>${escape(farewell[id])}</p></div>
-    </section>
-    <div class="modal-actions finale-actions">
-      ${index<cast.length-1?`<button class="button secondary" data-finale="win">Lewati dialog</button>
-        <button class="button primary" data-finale="${index+1}">Lanjut →</button>`:
-        '<button class="button primary" data-finale="win">Lihat penghargaan →</button>'}
-    </div>`;
-}
-
 export function victory({user,campaign:c,cases,progress}){
   return `<section class="victory">
     <div class="award" aria-hidden="true">
@@ -82,7 +62,6 @@ export function victory({user,campaign:c,cases,progress}){
       ${c.certificate?'<a class="button secondary" href="api/certificate" download>Unduh sertifikat PDF ↓</a>':''}
       <button class="button secondary" data-finale="office">Kembali ke kantor</button>
     </div>
-    <button class="replay" data-finale="0">Putar ulang pesan tim</button>
   </section>`;
 }
 
