@@ -1,4 +1,5 @@
 import {World} from './world.js';
+import {GameSound} from './sound.js';
 import {nextStep,stations,escape,explain,glossary,tutorialPage,conclusionGuide,evaluationHtml} from './guide.js';
 const appUrl = new URL('./', import.meta.url);
 const visualTheme=document.createElement('link');
@@ -7,7 +8,7 @@ const shiftLabel=document.querySelector('.scene-tag span');
 if(shiftLabel)shiftLabel.textContent=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short'}).format(new Date()).toUpperCase();
 document.querySelector('.scene-card').append(document.querySelector('.mobile-controls'));
 const $=id=>document.getElementById(id);
-let state=null,register=false,modalOpen=false,dialogueOpen=false,sound=false,audio=null,toastTimer,saveTimer,lastSaved=0,lastFocus=null;
+let state=null,register=false,modalOpen=false,dialogueOpen=false,toastTimer,saveTimer,lastSaved=0,lastFocus=null;
 const names={raka:'Raka · Administrator sistem',sari:'Sari · Staf arsip',naya:'Naya · Analis jaringan'};
 const termDialog=$('termDialog');
 $('closeTerm').onclick=()=>termDialog.close();
@@ -17,6 +18,7 @@ document.addEventListener('click',event=>{
  event.preventDefault();
  event.stopPropagation();
  world.stop();
+ sound.play('click');
  const term=button.dataset.term;
  $('termTitle').textContent=term;
  $('termMeaning').textContent=glossary[term];
@@ -46,7 +48,46 @@ function drawMinimap(player){
  for(const [x,y] of [[830,280],[408,390],[430,570],[860,390],[570,335]]){c.fillStyle='#eacb87';c.fillRect(16+x*sx-1,8+y*sy-1,3,3)}
  if(player){c.fillStyle='#7bfcf3';c.beginPath();c.arc(16+player.x*sx,8+player.y*sy,3,0,Math.PI*2);c.fill()}
 }
-function beep(freq=440){if(!sound)return;try{audio??=new AudioContext();audio.resume();const osc=audio.createOscillator(),gain=audio.createGain();osc.type='sine';osc.frequency.value=freq;gain.gain.setValueAtTime(.025,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.1);osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(audio.currentTime+.11);}catch{}}
+const soundDialog=$('soundDialog');
+const sound=new GameSound(()=>{
+  const message='Suara tidak tersedia di browser ini. Kamu tetap bisa melanjutkan investigasi.';
+  renderSound(message);
+  if(!soundDialog.open)toast(message);
+});
+function renderSound(message){
+  const settings=sound.settings;
+  const label=settings.enabled?'Matikan suara':'Aktifkan suara';
+  $('soundBtn').disabled=$('volumeBtn').disabled=!state;
+  $('soundBtn').textContent=settings.enabled?'♫ ON':'♫ OFF';
+  $('soundBtn').setAttribute('aria-label',label);
+  $('soundSwitch').textContent=label;
+  for(const id of ['soundBtn','soundSwitch'])$(id).setAttribute('aria-pressed',String(settings.enabled));
+  for(const input of soundDialog.querySelectorAll('[data-volume]')){
+    const channel=input.dataset.volume;
+    input.value=settings[channel];
+    input.setAttribute('aria-valuetext',input.value+'%');
+    $(channel+'Value').textContent=input.value+'%';
+  }
+  $('previewSound').disabled=!settings.enabled||!settings.effects;
+  $('soundStatus').textContent=message||'Pengaturan otomatis tersimpan untuk akunmu di browser ini.';
+}
+function changeSound(name,value){
+  const saved=sound.change(name,value);
+  if(name==='enabled'&&value&&!sound.settings.enabled)return;
+  renderSound(saved?null:'Penyimpanan browser tidak tersedia. Pengaturan hanya berlaku selama sesi ini.');
+}
+function leaveOffice(){
+  soundDialog.close();
+  termDialog.close();
+  state=null;
+  sound.logout();
+  renderSound();
+  world.enabled=false;
+  closeModal();
+  closeDialogue();
+  $('authScreen').hidden=false;
+  $('authForm').elements.username.focus();
+}
 function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4400);}
 async function api(path,data){
  let response;
@@ -59,7 +100,7 @@ async function api(path,data){
  let value;
  try{value=await response.json();}catch{throw Error('Respons server tidak dapat dibaca. Muat ulang halaman.');}
  if(!response.ok){
-  if(response.status===401&&state){termDialog.close();state=null;world.enabled=false;closeModal();closeDialogue();$('authScreen').hidden=false;}
+  if(response.status===401&&state)leaveOffice();
   if(response.status>=500)$('saveStatus').textContent='Server bermasalah. Coba lagi.';
   const error=new Error(value.error||'Permintaan gagal. Coba lagi.');
   error.status=response.status;
@@ -67,14 +108,33 @@ async function api(path,data){
  }
  return value;
 }
-async function action(button,fn){if(button?.disabled)return;if(button)button.disabled=true;try{await fn();beep();}catch(e){toast(e.message);}finally{if(button?.isConnected)button.disabled=false;}}
-const world=new World($('world'),{interact:o=>action(null,()=>interact(o)),blocked:()=>termDialog.open||modalOpen||dialogueOpen||!$('authScreen').hidden,hint:o=>{const h=$('interactHint');h.hidden=!o||modalOpen||dialogueOpen;if(o)h.querySelector('span').textContent=o.name;},move:p=>{drawMinimap(p);const x=Math.round(p.x),y=Math.round(p.y);$('coords').textContent=x+' : '+y;lastSaved=Date.now();$('saveStatus').textContent='Menyimpan posisi…';clearTimeout(saveTimer);saveTimer=setTimeout(savePosition,900);},room:name=>$('roomName').textContent=name,toast});
+async function action(button,fn){if(button?.disabled)return;if(button)button.disabled=true;try{await fn();}catch(e){toast(e.message);}finally{if(button?.isConnected)button.disabled=false;}}
+const world=new World($('world'),{
+ interact:o=>action(null,()=>interact(o)),
+ blocked:()=>soundDialog.open||termDialog.open||modalOpen||dialogueOpen||!$('authScreen').hidden,
+ hint:o=>{const h=$('interactHint');h.hidden=!o||modalOpen||dialogueOpen;if(o)h.querySelector('span').textContent=o.name;},
+ move:p=>{
+   if(p.moving)sound.walk(p.step);
+   drawMinimap(p);
+   const x=Math.round(p.x),y=Math.round(p.y);
+   $('coords').textContent=x+' : '+y;
+   lastSaved=Date.now();
+   $('saveStatus').textContent='Menyimpan posisi…';
+   clearTimeout(saveTimer);
+   saveTimer=setTimeout(savePosition,900);
+ },
+ room:name=>$('roomName').textContent=name,toast
+});
 drawMinimap(world.player);
 async function savePosition(){if(!state)return;try{await api('position',{x:world.player.x,y:world.player.y});$('saveStatus').textContent='Progres tersimpan otomatis';lastSaved=0;}catch(e){$('saveStatus').textContent='Posisi belum tersimpan · koneksi terputus';}}
 setInterval(()=>{if(state&&lastSaved&&Date.now()-lastSaved>5000)savePosition();},5000);
 function setState(s,initial=false){
  if(initial||s.active?.id!==state?.active?.id)reviewedRun=null;
  state=s;
+ if(initial){
+   sound.login(s.user.id);
+   renderSound();
+ }
  if(s.active&&reviewedRun===null){
   try{if(sessionStorage.getItem(reviewKey())==='yes')reviewedRun=s.active.id;}catch{}
  }
@@ -130,14 +190,34 @@ function closeModal(){
 function closeDialogue(){dialogueOpen=false;$('dialogue').hidden=true;world.stop();}
 $('closeModal').onclick=closeModal;
 $('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal();});
-window.addEventListener('keydown',e=>{if(termDialog.open)return;if(e.key==='Escape'){if(dialogueOpen)closeDialogue();else if(modalOpen)closeModal();}if(e.key.toLowerCase()==='j'&&state&&!modalOpen&&!dialogueOpen&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();journal();}if(modalOpen&&e.key==='Tab'){const items=[...$('modal').querySelectorAll('button:not(:disabled),input,textarea,select,a[href]')].filter(e=>e.offsetParent!==null),first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+window.addEventListener('keydown',e=>{if(termDialog.open||soundDialog.open)return;if(e.key==='Escape'){if(dialogueOpen)closeDialogue();else if(modalOpen)closeModal();}if(e.key.toLowerCase()==='j'&&state&&!modalOpen&&!dialogueOpen&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();journal();}if(modalOpen&&e.key==='Tab'){const items=[...$('modal').querySelectorAll('button:not(:disabled),input,textarea,select,a[href]')].filter(e=>e.offsetParent!==null),first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 $('officeBtn').onclick=()=>{closeModal();closeDialogue();$('world').focus();};
 $('missionBtn').onclick=()=>state&&missions();
 $('journalBtn').onclick=()=>state&&journal();
 $('helpBtn').onclick=()=>state&&help();
 $('profileBtn').onclick=()=>state&&profile();
 $('mobileInteract').onclick=()=>dialogueOpen?closeDialogue():world.interact();
-$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent='♫ '+(sound?'ON':'OFF');$('soundBtn').setAttribute('aria-label',sound?'Matikan suara':'Aktifkan suara');beep();};
+$('soundBtn').onclick=$('soundSwitch').onclick=()=>{
+  changeSound('enabled',!sound.settings.enabled);
+  sound.play('saved');
+};
+$('volumeBtn').onclick=()=>{
+  world.stop();
+  $('interactHint').hidden=true;
+  soundDialog.showModal();
+};
+$('closeSound').onclick=()=>soundDialog.close();
+$('previewSound').onclick=()=>sound.play('terminal');
+soundDialog.oninput=({target})=>{
+  if(target.dataset.volume)changeSound(target.dataset.volume,target.valueAsNumber);
+};
+// Browser bisa menunggu interaksi pertama setelah sesi pemain dipulihkan.
+for(const event of ['pointerdown','click','keydown']){
+  document.addEventListener(event,()=>sound.wake(),true);
+}
+document.addEventListener('visibilitychange',()=>sound.setHidden(document.hidden));
+window.addEventListener('pagehide',()=>sound.setHidden(true));
+window.addEventListener('pageshow',()=>sound.setHidden(document.hidden));
 function authMode(create){
  register=create;
  $('displayLabel').hidden=!register;
@@ -174,6 +254,7 @@ $('authForm').onsubmit=async e=>{
 };
 function missions(){
  if(!state)return;
+ sound.play('click');
  const cards=state.cases.map(c=>{
   const current=state.active?.caseId===c.id;
   const disabled=!c.unlocked||state.active&&!current;
@@ -204,7 +285,16 @@ async function interact(o){
  if(!state.active)return toast(guidance().text);
  if(o.kind==='report')verdict();
 }
-function showDialogue(name,text){world.stop();dialogueOpen=true;$('interactHint').hidden=true;$('dialogue').innerHTML='<div class="dialogue-name">'+escape(name)+'</div><p>'+explain(text)+'</p><button class="button primary" id="dialogueClose">Mengerti · lanjutkan →</button>';$('dialogue').hidden=false;$('dialogueClose').onclick=()=>{closeDialogue();$('world').focus();};$('dialogueClose').focus();}
+function showDialogue(name,text){
+ sound.play('dialogue');
+ world.stop();
+ dialogueOpen=true;
+ $('interactHint').hidden=true;
+ $('dialogue').innerHTML='<div class="dialogue-name">'+escape(name)+'</div><p>'+explain(text)+'</p><button class="button primary" id="dialogueClose">Mengerti · lanjutkan →</button>';
+ $('dialogue').hidden=false;
+ $('dialogueClose').onclick=()=>{closeDialogue();$('world').focus();};
+ $('dialogueClose').focus();
+}
 function loginLab(){
   modal('Simulasi login','TERMINAL LOG / LATIHAN',`
     <form id="loginLab" class="login-lab">
@@ -235,6 +325,7 @@ function loginLab(){
     controls.forEach(control=>control.disabled=true);
     output.hidden=false;
     output.textContent='Menganalisis log...';
+    sound.play('scan');
     try{
       const result=await api('simulate-login',data);
       output.dataset.level=result.severity;
@@ -258,6 +349,7 @@ function evidenceList(items,practice=false){
 }
 
 async function station(id){
+  sound.play(id==='files'?'journal':'terminal');
   const campaign=state.active?.evidences.filter(e=>e.station===id)||[];
   const guide={
     logs:'Telusuri urutan kejadian berdasarkan waktu di log.',
@@ -335,6 +427,7 @@ function practiceForm(id){
     controls.forEach(control=>control.disabled=true);
     try{
       const item=await api('practice',{station:id,...data});
+      sound.play('saved');
       if(form.isConnected&&modalOpen)showEvidence(item,true);
     }catch(e){error.textContent=e.message;}
     finally{controls.forEach(control=>control.disabled=false);}
@@ -357,6 +450,7 @@ function metadataPanel(item,mark){
 
 async function inspect(id,practice=false){
   showEvidence(await api(practice?'practice/inspect':'inspect',{evidenceId:id}),practice);
+  sound.play('click');
 }
 
 function showEvidence(e,practice){
@@ -394,8 +488,9 @@ function findingCard(f){
     <small class="muted">${evidence?`Sumber: ${escape(f.evidenceId)} · ${escape(evidence.title)}`:'Latihan mandiri · Tidak memengaruhi skor kasus'}</small>
   </div>`;
 }
-function journal(tab){
+function journal(tab,delay=0){
  if(!state)return;
+ sound.play('journal',delay);
  const a=state.active;
  if(!tab)tab=guidance().target==='history'?'history':'findings';
  const tabs='<div class="notebook-tabs"><button data-tab="findings" class="'+(tab==='findings'?'selected':'')+'">Temuan aktif</button><button data-tab="notes" class="'+(tab==='notes'?'selected':'')+'">Catatan</button><button data-tab="history" class="'+(tab==='history'?'selected':'')+'">Riwayat & laporan</button></div>';
@@ -415,6 +510,7 @@ else {
 modal('Jurnal kasus',a&&tab!=='history'?a.title:'ARSIP INVESTIGASI',tabs+content);}
 const draftKey=()=>state?'verdict-'+state.user.id+'-'+state.active?.id:'';
 function verdict(){const a=state.active;if(a.analyzedCount<2){toast(guidance().text);return;}let draft={};try{draft=JSON.parse(sessionStorage.getItem(draftKey())||'{}');}catch{}
+sound.play('click');
 modal('Susun kesimpulan','MEJA KEPUTUSAN / '+a.title,`
   <form id="verdictForm">
     <label>Keputusan<select id="verdictSelect" required>
@@ -453,15 +549,18 @@ $('verdictForm').onsubmit=async e=>{
     const r=await api('submit',{verdict:$('verdictSelect').value,reason,
       citations:[...e.target.querySelectorAll('[name=citation]:checked')].map(box=>box.value)});
     try{sessionStorage.removeItem(key);}catch{}
+    const levelUp=r.state.progress.level>state.progress.level;
     setState(r.state);
-    result(r,reason);
+    result(r,reason,levelUp);
   }catch(e){error.textContent=e.message;}
   finally{if(btn.isConnected)btn.disabled=false;}
 };
 }
-function result({result:v,runId},reason){
-  beep(v.passed?660:220);
+function result({result:v,runId},reason,levelUp){
+  sound.play(v.passed?'passed':'failed');
+  if(levelUp)sound.play('level',1.2);
   modal('Hasil investigasi','EVALUASI KASUS / #'+runId,`
+    ${levelUp?`<div class="info-strip">Naik ke level ${state.progress.level} · ${grades[Math.min(state.progress.level-1,3)]}</div>`:''}
     ${evaluationHtml(v,reason)}
     <p class="muted">Laporan dan evaluasi tersimpan di jurnal. XP hanya bertambah jika skor terbaikmu meningkat.</p>
     <div class="modal-actions">
@@ -475,6 +574,7 @@ function tutorial(step=1){
  modal(page.title,`TUTORIAL · ${step} / 3`,page.html);
 }
 function help(){
+  sound.play('click');
  modal('Cara bermain','PANDUAN INVESTIGATOR',`
   <button class="button secondary" data-tour="1">Ulangi tutorial singkat</button>
   <div class="info-strip">Ikuti tanda seru kuning untuk menemukan tujuan berikutnya. Klik atau ketuk objek agar karaktermu mendekat. Jika berjalan sendiri, tekan E saat nama objek muncul.</div>
@@ -492,7 +592,7 @@ function help(){
   <div class="glossary">${Object.keys(glossary).map(explain).join(' ')}</div>
   <p class="muted">Semua kejadian kasus menggunakan waktu Jakarta (WIB). Latihan tidak mengubah skor kasus.</p>`);
 }
-$('modalContent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.matches('[type=submit],#sampleData,[data-term]'))return;action(b,async()=>{if(b.dataset.start){setState(await api('start',{caseId:b.dataset.start}));closeModal();toast(guidance().text);}
+$('modalContent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.matches('[type=submit],#sampleData,[data-term]'))return;action(b,async()=>{if(b.dataset.start){setState(await api('start',{caseId:b.dataset.start}));sound.play('saved');closeModal();toast(guidance().text);}
 else if(b.dataset.tour){
   const step=b.dataset.tour;
   if(step==='exit')closeModal();
@@ -512,6 +612,7 @@ else if(b.dataset.practice)practiceForm(b.dataset.practice);
 else if(b.dataset.practiceInspect)await inspect(b.dataset.practiceInspect,true);
 else if(b.dataset.practiceAnalyze){
   const output=$('analysis');
+  sound.play('scan');
   const findings=await api('practice/analyze',{evidenceId:b.dataset.practiceAnalyze});
   output.innerHTML=findings.map(findingCard).join('');
   output.scrollIntoView({block:'nearest'});
@@ -520,16 +621,18 @@ else if(b.dataset.inspect)await inspect(b.dataset.inspect);
 else if(b.dataset.analyze){
   const found=state.active.evidences.find(e=>e.id===b.dataset.analyze);
   if(!found.analyzed){
+    sound.play('scan');
     const indicators=[...$('modalContent').querySelectorAll('[name=indicator]:checked')].map(el=>el.value);
     setState(await api('analyze',{evidenceId:found.id,indicators}));
+    sound.play('saved',.32);
     $('toast').hidden=true;
   }
-  journal();
+  journal(undefined,found.analyzed?0:.55);
 }
 else if(b.dataset.station)await station(b.dataset.station);
 else if(b.dataset.tab)journal(b.dataset.tab);
-else if(b.hasAttribute('data-save-notes')){setState(await api('notes',{notes:$('notesInput').value}));toast('Catatan investigasi tersimpan.');}
+else if(b.hasAttribute('data-save-notes')){setState(await api('notes',{notes:$('notesInput').value}));sound.play('saved');toast('Catatan investigasi tersimpan.');}
 else if(b.hasAttribute('data-missions'))missions();
-else if(b.hasAttribute('data-logout')){await savePosition();await api('logout',{});state=null;world.enabled=false;world.stop();closeModal();$('authScreen').hidden=false;$('authForm').elements.username.focus();}});});
+else if(b.hasAttribute('data-logout')){await savePosition();await api('logout',{});leaveOffice();}});});
 api('state').then(s=>setState(s,true)).catch(e=>{if(e.status!==401)$('authError').textContent=e.message;});
 
