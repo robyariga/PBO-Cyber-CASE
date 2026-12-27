@@ -224,6 +224,27 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  public List<CampaignFact> campaignFacts(long userId) {
+    return query(
+        """
+        SELECT i.id, i.case_id, i.score, i.completed_at, f.evidence_id, n.npc_id,
+               JSON_LENGTH(i.citations_json) AS cited,
+               JSON_VALUE(i.feedback_json, '$.breakdown[4].points') AS rationale,
+               JSON_VALUE(i.feedback_json, '$.correctVerdict') AS correct
+        FROM investigations i
+        LEFT JOIN findings f ON f.run_id=i.id
+        LEFT JOIN interviews n ON n.run_id=i.id
+        WHERE i.user_id=?
+        ORDER BY i.id
+        """,
+        row -> new CampaignFact(row.getLong("id"), row.getString("case_id"),
+            row.getInt("score"), row.getString("completed_at"), row.getString("evidence_id"),
+            row.getString("npc_id"), row.getInt("cited"), row.getInt("rationale"),
+            "1".equals(row.getString("correct")) || "true".equals(row.getString("correct"))),
+        userId);
+  }
+
+  @Override
   public void createRun(long userId, String caseId) {
     update("INSERT INTO investigations(user_id,case_id) VALUES(?,?)", userId, caseId);
   }

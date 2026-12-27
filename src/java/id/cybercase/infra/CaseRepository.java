@@ -43,6 +43,12 @@ public interface CaseRepository {
 
   List<RunSummary> listRecentClosedRuns(long userId);
 
+  // Only campaign observations, never practice data or the player's free text.
+  record CampaignFact(long runId, String caseId, int score, String completedAt,
+      String evidenceId, String npc, int citations, int rationalePoints, boolean correct) {}
+
+  List<CampaignFact> campaignFacts(long userId);
+
   void createRun(long userId, String caseId);
 
   List<Finding> listFindings(long runId);

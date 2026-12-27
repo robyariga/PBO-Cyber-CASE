@@ -80,6 +80,15 @@ public final class GameServlet extends HttpServlet {
       case "/report":
         downloadReport(request, response, investigator);
         break;
+      case "/certificate":
+        CampaignSummary summary = game.certificate(investigator);
+        byte[] pdf = CertificatePdf.render(investigator.getDisplayName(), summary);
+        response.setContentType("application/pdf");
+        response.setHeader("Content-Disposition",
+            "attachment; filename=\"CyberCase-" + summary.certificate() + ".pdf\"");
+        response.setContentLength(pdf.length);
+        response.getOutputStream().write(pdf);
+        break;
       case "/logout":
       case "/start":
       case "/simulate-login":

@@ -1,5 +1,6 @@
 import {World} from './world.js';
 import {GameSound} from './sound.js';
+import {farewell,closingScene,victory,achievements,countScore} from './campaign.js';
 import {nextStep,stations,escape,explain,glossary,tutorialPage,conclusionGuide,evaluationHtml} from './guide.js';
 const appUrl = new URL('./', import.meta.url);
 const visualTheme=document.createElement('link');
@@ -26,8 +27,8 @@ document.addEventListener('click',event=>{
 },true);
 let reviewedRun=null;
 function guidance(){
- if(!state.active&&state.cases.every(c=>c.bestScore>=70)){
-  return {target:'history',text:'Buka Jurnal kasus untuk melihat riwayat dan laporan.'};
+ if(!state.active&&state.campaign.complete){
+   return {target:'history',text:'Seluruh investigasi selesai. Buka profil untuk melihat penghargaan atau jurnal untuk membaca laporan.'};
  }
  return nextStep(state.active,reviewedRun===state.active?.id);
 }
@@ -145,6 +146,7 @@ function renderQuest(){
  const a=state.active,panel=$('questPanel');
  const step=guidance();
  world.quest=step.target;
+ world.completed=state.campaign.complete;
  $('mobileStep').innerHTML=explain(step.text);
  $('journalBtn').classList.toggle('next-action',['journal','history'].includes(step.target));
  if(!a){
@@ -153,9 +155,11 @@ function renderQuest(){
    <p class="case-code">KASUS ${next.order} · TERSEDIA</p><h2>${escape(next.title)}</h2>
    <p class="case-description">${explain(next.description)}</p>
    <div class="quest-line">${step.text}</div>`:`
-   <p class="case-code">SEMUA KASUS SELESAI</p><h2>Investigasi tuntas</h2>
-   <p class="case-description">${step.text}</p>
-   `;
+    <p class="case-code">${state.campaign.passed}/${state.cases.length} KASUS SELESAI</p><h2>Seluruh investigasi tuntas</h2>
+    <p class="case-description">Kamu bisa mengulang kasus di Papan misi atau berlatih di terminal. Skor terbaikmu tetap tersimpan.</p>
+    <button class="button primary full" id="showAwards">Lihat penghargaan</button>
+    `;
+   if($('showAwards'))$('showAwards').onclick=()=>finale('recap');
   return;
  }
  const c=state.cases.find(c=>c.id===a.caseId);
@@ -262,26 +266,30 @@ function missions(){
     :current?'SEDANG DISELIDIKI':c.bestScore?'SKOR TERBAIK: '+c.bestScore+'/100':'TERSEDIA';
   const label=!c.unlocked?'Terkunci':current?'Lanjutkan kasus':c.bestScore?'Ulangi kasus':'Terima kasus';
   return `<article class="mission-card ${c.unlocked?'':'locked'}">
-    <div class="mission-number">${String(c.order).padStart(2,'0')}</div>
+    <div class="mission-number">${String(c.order).padStart(2,'0')}${c.bestScore>=70?'<span class="cleared">✓ Lulus</span>':''}</div>
     <small>${escape(c.subtitle.split(' / ')[1])}</small><h3>${escape(c.title)}</h3>
     <p>${explain(c.description)}</p><small>${status}</small>
     <button class="button ${disabled?'secondary':'primary'} full" data-start="${escape(c.id)}" ${disabled?'disabled':''}>${label}${disabled?'':' →'}</button>
   </article>`;
  }).join('');
  const guide=state.active?`Selesaikan “${escape(state.active.title)}” sebelum memilih kasus lain. Progresmu tetap tersimpan jika kamu menutup halaman.`
+   :state.campaign.complete?'Kamu bisa mengulang kasus kapan saja. Skor terbaikmu tetap tersimpan.'
    :'Raih minimal 70 dari 100 poin untuk membuka kasus berikutnya. Kamu bisa mengulang kasus untuk memperbaiki skor.';
- modal('Papan misi','DAFTAR KASUS',`<div class="info-strip">${guide}</div><div class="mission-grid">${cards}</div>`,true);
+ modal('Papan misi',`${state.campaign.passed}/${state.cases.length} KASUS SELESAI`,`<div class="info-strip">${guide}</div><div class="mission-grid">${cards}</div>
+   ${state.campaign.complete?'<div class="modal-actions"><button class="button primary" data-finale="recap">Lihat penghargaan</button></div>':''}`,true);
 }
 async function interact(o){
  if(!state)return;
  if(o.id==='board')return missions();
  if(o.kind==='npc'){
+  if(!state.active&&state.campaign.complete)return showDialogue(names[o.id],farewell[o.id]);
   if(o.id!==state.active?.npc)return showDialogue(names[o.id],guidance().text);
   const result=await api('interview',{npc:o.id});
   setState(result.state);
   return showDialogue(names[o.id],result.dialog);
  }
  if(o.kind==='station')return station(o.id);
+ if(!state.active&&state.campaign.complete&&o.kind==='report')return finale('recap');
  if(!state.active)return toast(guidance().text);
  if(o.kind==='report')verdict();
 }
@@ -556,19 +564,45 @@ $('verdictForm').onsubmit=async e=>{
   finally{if(btn.isConnected)btn.disabled=false;}
 };
 }
-function result({result:v,runId},reason,levelUp){
+function result({result:v,runId,firstFinish},reason,levelUp){
   sound.play(v.passed?'passed':'failed');
-  if(levelUp)sound.play('level',1.2);
-  modal('Hasil investigasi','EVALUASI KASUS / #'+runId,`
+  if(levelUp&&!firstFinish)sound.play('level',1.2);
+  modal(firstFinish?'Selamat, semua kasus tuntas!':'Hasil investigasi','EVALUASI KASUS / #'+runId,`
+    ${firstFinish?closingScene(0,names):''}
     ${levelUp?`<div class="info-strip">Naik ke level ${state.progress.level} · ${grades[Math.min(state.progress.level-1,3)]}</div>`:''}
     ${evaluationHtml(v,reason)}
     <p class="muted">Laporan dan evaluasi tersimpan di jurnal. XP hanya bertambah jika skor terbaikmu meningkat.</p>
     <div class="modal-actions">
       <a class="button secondary" href="api/report?id=${runId}" download>Unduh laporan TXT ↓</a>
-      <button class="button primary" data-missions>Papan misi →</button>
+      ${firstFinish?'<button class="button primary" data-finale="1">Lanjutkan pesan tim →</button>':'<button class="button primary" data-missions>Papan misi →</button>'}
     </div>`);
 }
-function profile(){const p=state.progress;modal('Identitas investigator','PROFIL PERSONEL','<div class="info-strip"><strong>'+escape(state.user.displayName)+'</strong><br>@'+escape(state.user.username)+' · '+grades[Math.min(p.level-1,3)]+'</div><div class="profile-stats"><div><strong>'+p.level+'</strong><small>LEVEL</small></div><div><strong>'+p.xp+'</strong><small>TOTAL XP</small></div><div><strong>'+Object.values(p.bestScores).filter(s=>s>=70).length+'/3</strong><small>KASUS LULUS</small></div></div><p>Nama investigator ini tercantum di setiap laporan. Progres, posisi, catatan yang kamu simpan, dan riwayat kasus tersimpan di server CyberCase.</p><div class="modal-actions"><a class="button secondary" href="riwayat">Lihat riwayat laporan</a><button class="button danger" data-logout>Keluar akun</button></div>');}
+function profile(){
+ const {user,progress:p,campaign:c}=state;
+ modal('Identitas investigator','PROFIL PERSONEL',`
+   <div class="info-strip"><strong>${escape(user.displayName)}</strong><br>@${escape(user.username)} · ${grades[Math.min(p.level-1,3)]}</div>
+   <div class="profile-stats"><div><strong>${p.level}</strong><small>LEVEL</small></div>
+     <div><strong>${p.xp}</strong><small>TOTAL XP</small></div>
+     <div><strong>${c.passed}/${state.cases.length}</strong><small>KASUS LULUS</small></div></div>
+   <p>Nama investigator ini tercantum di setiap laporan. Progres, posisi, catatan yang kamu simpan, dan riwayat kasus tersimpan di server CyberCase.</p>
+   <div class="modal-actions">
+     <button class="button secondary" data-finale="badges">Pencapaian & pembelajaran</button>
+     ${c.complete?'<button class="button primary" data-finale="recap">Penghargaan & sertifikat</button>':''}
+   </div>
+   <div class="modal-actions"><a class="button secondary" href="riwayat">Lihat riwayat laporan</a><button class="button danger" data-logout>Keluar akun</button></div>`);
+}
+function finale(page){
+ if(page==='office')return closeModal();
+ if(page==='badges')return modal('Pencapaian','PROFIL PERSONEL',achievements(state));
+ if(!state.campaign.complete)return;
+ if(['0','1','2'].includes(page)){
+   sound.play('dialogue');
+   return modal('Pesan dari rekan kerja','PENUTUP INVESTIGASI',closingScene(Number(page),names));
+ }
+ if(page==='win')sound.play('campaign');
+ modal('Misi telah selesai','CYBERCASE / UNIT FORENSIK DIGITAL',victory(state));
+ countScore($('campaignScore'),state.campaign.total);
+}
 function tutorial(step=1){
  const page=tutorialPage(step,!!state.active);
  modal(page.title,`TUTORIAL · ${step} / 3`,page.html);
@@ -588,11 +622,14 @@ function help(){
   ${conclusionGuide}
   <p><kbd>WASD</kbd> atau tombol panah untuk berjalan. Tekan <kbd>Esc</kbd> untuk menutup panel.</p>
   <p>Skor minimal 70 membuka kasus berikutnya. Setiap kenaikan satu poin pada skor terbaik memberi 5 XP. Kamu naik satu level setiap 500 XP.</p>
+  <h3>Penghargaan akhir</h3>
+  <p>Lulus ketiga kasus untuk membuka sertifikat di profil. Predikat mengikuti jumlah skor terbaik: Baik (210–239), Sangat Baik (240–269), Istimewa (270–299), dan Sempurna (300). Buka Pencapaian untuk melihat lencana dan rekap pembelajaran.</p>
   <h3>Kamus forensik</h3>
   <div class="glossary">${Object.keys(glossary).map(explain).join(' ')}</div>
   <p class="muted">Semua kejadian kasus menggunakan waktu Jakarta (WIB). Latihan tidak mengubah skor kasus.</p>`);
 }
 $('modalContent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.matches('[type=submit],#sampleData,[data-term]'))return;action(b,async()=>{if(b.dataset.start){setState(await api('start',{caseId:b.dataset.start}));sound.play('saved');closeModal();toast(guidance().text);}
+else if(b.dataset.finale)finale(b.dataset.finale);
 else if(b.dataset.tour){
   const step=b.dataset.tour;
   if(step==='exit')closeModal();

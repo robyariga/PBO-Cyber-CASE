@@ -55,6 +55,7 @@ public final class GameSession {
     Map<String, Object> state = new LinkedHashMap<>();
     state.put("user", u);
     state.put("progress", p);
+    state.put("campaign", CampaignSummary.from(cases.list(), p, db.campaignFacts(u.getId())));
     state.put("position", position);
     state.put("cases", missions);
     state.put("active", db.findActiveRun(u.getId()).map(run -> runView(run, u)).orElse(null));
@@ -202,11 +203,22 @@ public final class GameSession {
           db.closeRun(inv.getId(), verdict, reason, result, citations);
           db.saveBestScore(u.getId(), caseId, result.getScore());
           reports.saveSnapshot(u, inv.getId(), result);
-          return Map.of("result", result, "runId", inv.getId(), "state", state(u));
+          var updated = state(u);
+          var campaign = (CampaignSummary) updated.get("campaign");
+          boolean firstFinish = campaign.complete() && best < 70 && result.isPassed();
+          return Map.of("result", result, "runId", inv.getId(), "state", updated,
+              "firstFinish", firstFinish);
         });
   }
 
   public synchronized String report(Investigator u, long id) {
     return reports.generate(u, id);
+  }
+
+  public synchronized CampaignSummary certificate(Investigator u) {
+    var summary = CampaignSummary.from(cases.list(), progress(u), db.campaignFacts(u.getId()));
+    if (!summary.complete() || summary.certificate() == null)
+      throw new ApiException(403, "Lulus semua kasus untuk membuka sertifikat.");
+    return summary;
   }
 }

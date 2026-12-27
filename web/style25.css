@@ -172,6 +172,63 @@ input,textarea,select{background:#101a2b;border-color:#536782;color:#f5f8ff}inpu
 #soundDialog input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 #soundStatus{color:#c4d2e9;font-size:13px;line-height:1.6;margin:12px 0}
 #previewSound:disabled{cursor:default}
+.mission-number .cleared{float:right;color:#89e6b4;font:600 13px/2 sans-serif}
+.closing{display:grid;grid-template-columns:94px 1fr;align-items:center;gap:20px;padding:18px 24px 18px 10px;background:#101a2f;border-left:3px solid var(--gold)}
+.closing small,.tally small{font:600 11px/1.6 Consolas,monospace;letter-spacing:1px;color:var(--gold)}
+.closing p,.victory p{margin:4px 0 0;font-size:14px;color:#d6e0f1}
+.portrait{height:110px;background:url("characters-25d.png") no-repeat;background-size:400% auto;image-rendering:pixelated}
+.portrait.raka{background-position:33.333% 50%}
+.portrait.sari{background-position:66.666% 50%}
+.portrait.naya{background-position:100% 50%}
+.modal-actions.finale-actions{margin:16px 0 22px}
+.victory{text-align:center;overflow:hidden}
+.award{display:grid;place-items:center;height:102px;position:relative}
+.medal{display:grid;place-items:center;width:76px;height:76px;background:#382f2b;color:#ffda79;border:3px solid #ffe59d;box-shadow:0 0 0 4px #78582d,inset 0 0 0 4px #795831;border-radius:50%;animation:rise .6s both}
+.emblem{width:36px;height:36px;flex:none}
+.sparks{position:absolute;inset:50%}
+.sparks i{position:absolute;width:6px;height:6px;background:var(--gold);opacity:0;animation:burst 1.6s .12s ease-out}
+.sparks i:nth-child(even){background:var(--mint);animation-delay:.32s}
+.sparks i:nth-child(6n+1){--x:94px;--y:-34px}
+.sparks i:nth-child(6n+2){--x:132px;--y:14px}
+.sparks i:nth-child(6n+3){--x:74px;--y:39px}
+.sparks i:nth-child(6n+4){--x:-83px;--y:-43px}
+.sparks i:nth-child(6n+5){--x:-137px;--y:4px}
+.sparks i:nth-child(6n){--x:-89px;--y:31px}
+.sparks i:nth-child(n+7){animation-delay:.6s;width:3px;height:3px}
+@keyframes rise{0%{transform:translateY(16px) scale(.4);opacity:0}70%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
+@keyframes burst{0%{transform:scale(.4);opacity:0}30%{opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(150deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.medal,.sparks i{animation:none}}
+.recipient{color:var(--gold);font-size:22px;line-height:1.3;display:block;margin:8px 0}
+.tally{display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0 12px;padding:12px 0;background:#101b30}
+.tally div+div{border-left:1px solid #425573}
+.tally b{display:block;color:var(--text);font-size:18px;font-variant-numeric:tabular-nums}
+.case-results,.badges,.skills{padding:0;list-style:none;text-align:left}
+.case-results li,.skills li,.badges li{display:flex;align-items:center;gap:12px;border-bottom:1px solid #394968;padding:10px 4px;color:#d8e4f6}
+.case-results span,.case-results strong{color:var(--mint);font:600 14px Consolas,monospace}
+.case-results strong,.skills span{margin-left:auto;white-space:nowrap}
+.victory .modal-actions{justify-content:center;margin-top:14px}
+.replay{background:none;border:none;color:var(--mint);text-decoration:underline;text-underline-offset:4px;padding:12px}
+.badges{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;margin-bottom:24px}
+.badges .earned .emblem{color:var(--gold)}
+.badges .pending{color:#b1bed1}
+.badges .pending .emblem{color:#8795ad}
+.badges strong,.skills strong{font-size:14px}
+.badges small,.skills small{display:block;font-size:12px;line-height:1.5;color:#b6c8e2}
+.skills li{flex-wrap:wrap;row-gap:2px}
+.skills small{width:100%}
+.incomplete{color:var(--gold)}
+@media(max-width:620px){
+ .badges{grid-template-columns:1fr}
+ .closing{grid-template-columns:60px 1fr;gap:10px;padding:12px 12px 12px 0}
+ .portrait{height:80px}
+ .closing p,.victory p{font-size:13px}
+ .tally b{font-size:13px}
+ .tally small{font-size:9px;letter-spacing:0}
+ .victory .button{width:100%}
+ .skills span{margin-left:0}
+ .skills strong{width:100%}
+ .case-results li{gap:7px;padding:7px 0}
+}
 @media(max-width:1150px){.sound-tools .local-status{display:none}}
 @media(max-width:820px){
  .topbar{gap:12px}

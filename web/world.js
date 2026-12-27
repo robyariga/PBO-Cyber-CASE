@@ -155,8 +155,39 @@ export class World{
   c.drawImage(this.background,0,0);
   c.restore();
  }
+ drawTrophy(c){
+  const x=this.officeArt.naturalWidth?608:482,y=this.officeArt.naturalWidth?213:532;
+  if(this.trophy){c.drawImage(this.trophy,x-2,y);return;}
+  const sprite=document.createElement('canvas');
+  sprite.width=32;sprite.height=30;
+  this.trophy=sprite;
+  const brush=sprite.getContext('2d');
+  const art=[
+   '..ggggggggg..',
+   '..ywwyyyyyb..',
+   'gggyyyyyyyggg',
+   'y.yyyyyyyyb.y',
+   'y.ywyyyyybb.y',
+   '.ggywwyybbgg.',
+   '...gyyybbg...',
+   '....ggbbg....',
+   '.....gyb.....',
+   '.....gyb.....',
+   '....gyybg....',
+   '...ddddddd...',
+   '..ddgyyygdd..',
+   '..ddddddddd..'
+  ];
+  const colors={g:'#bd7028',y:'#ffce55',w:'#fff6bb',b:'#df8825',d:'#41283b'};
+  this.rect(brush,0,26,32,4,'#110e2377');
+  art.forEach((row,j)=>[...row].forEach((pixel,i)=>{
+    if(colors[pixel])this.rect(brush,2+i*2,j*2,2,2,colors[pixel]);
+  }));
+  c.drawImage(sprite,x-2,y);
+ }
  draw(){
   const c=this.ctx;c.clearRect(0,0,W,H);c.drawImage(this.background,0,0);
+  if(this.enabled&&this.completed)this.drawTrophy(c);
   // Soft pools of screen light remain pixel-aligned.
   const chars=[{x:340,y:275,sprite:1,coat:'#dfd7cd',hair:'#443b41',dir:0},{x:535,y:475,sprite:2,coat:'#d6d0cd',hair:'#72504b',skin:'#ddb997',dir:1},{x:970,y:390,sprite:3,coat:'#8294bb',hair:'#263646',skin:'#b88e74',dir:1},{...this.player,sprite:0,player:true,coat:'#568f9e'}];chars.sort((a,b)=>a.y-b.y).forEach(p=>drawCharacter25D(c,p.x,p.y,{...p,sprites:this.sprites}));
   this.drawForeground(c);
