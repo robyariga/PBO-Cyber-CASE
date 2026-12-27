@@ -8,7 +8,7 @@ import java.util.*;
 
 /** Tes integrasi eksplisit, khusus instance uji kosong. Bukan bagian dari Run biasa. */
 public class DeskMariaDBIT {
-  @Test public void freshCatalogOwnershipAwardsAndReplay() {
+  @Test public void freshCatalogOwnershipAwardsAndReplay() throws java.io.IOException {
     assertEquals("jdbc:mariadb://127.0.0.1:14306/cybercase", System.getProperty("CYBERCASE_DB_URL"));
     MariaDBCaseRepository db = new MariaDBCaseRepository();
     assertTrue(db.listCaseContents().isEmpty());
@@ -19,7 +19,8 @@ public class DeskMariaDBIT {
     AuthService auth=new AuthService(db);
     var a=auth.register("test_a","Dimas",UUID.randomUUID().toString());
     var b=auth.register("test_b","Maya",UUID.randomUUID().toString());
-    GameSession game=new GameSession(db,catalog);
+    OfficeFloor floor = Json.MAPPER.readValue(new java.io.File("web/office.json"), OfficeFloor.class);
+    GameSession game = new GameSession(db, catalog, floor);
     assertThrows(ApiException.class,()->game.start(a,"arsip"));
     game.start(a,"case-1");
     game.start(b,"case-1");

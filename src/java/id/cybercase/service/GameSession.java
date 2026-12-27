@@ -5,26 +5,31 @@ import id.cybercase.infra.CaseRepository;
 import id.cybercase.infra.CaseRepository.Run;
 import java.util.*;
 
-/** Coordinates gameplay; HTTP and persistence do not decide the rubric. */
+/** Mengatur satu alur permainan. Penilaian dan penyimpanan ditangani kelas terpisah. */
 public final class GameSession {
   private final CaseRepository db;
   private final DeskService desks;
   private final CaseService cases;
-  private String previous(CaseFile current) {
-    int index=cases.list().indexOf(current);
-    return index<=0 ? null : cases.list().get(index-1).getId();
-  }
+  private final OfficeFloor floor;
   private final CaseEvaluator evaluator;
   private final InvestigationLoader loader;
   private final ReportService reports;
 
-  public GameSession(CaseRepository db, CaseService cases) {
+  public GameSession(CaseRepository db, CaseService cases, OfficeFloor floor) {
+    this.floor = floor;
     this.db = db;
     this.cases = cases;
     this.desks = new DeskService(db,cases);
     this.evaluator = new CaseEvaluator(cases);
     this.loader = new InvestigationLoader(db, cases);
     this.reports = new ReportService(db, loader);
+  }
+
+  // Urutan katalog menentukan prasyarat kasus, termasuk kasus dengan ID nonnumerik.
+  private String previous(CaseFile current) {
+    var catalog = cases.list();
+    int index = catalog.indexOf(current);
+    return index <= 0 ? null : catalog.get(index - 1).getId();
   }
 
   public PlayerProgress progress(Investigator u) {
@@ -40,6 +45,10 @@ public final class GameSession {
   public synchronized Map<String, Object> state(Investigator u) {
     PlayerProgress p = progress(u);
     CaseRepository.Position position = db.findPosition(u.getId());
+    // Skema lama membuat pemain di tengah meja log. Pulihkan tanpa menimpa riwayat.
+    if (!floor.canStand(position.getX(), position.getY())) {
+      position = new CaseRepository.Position(floor.spawn().x(), floor.spawn().y());
+    }
     List<Object> missions = new ArrayList<>();
     for (CaseFile c : cases.list())
       missions.add(
@@ -68,7 +77,7 @@ public final class GameSession {
     state.put("position", position);
     state.put("cases", missions);
     state.put("active", db.findActiveRun(u.getId()).map(run -> runView(run, u)).orElse(null));
-    // Keep the HTTP field names used by the browser.
+    // Riwayat memakai nama kolom lama agar jurnal tetap kompatibel.
     List<Map<String, Object>> history = new ArrayList<>();
     for (CaseRepository.RunSummary run : db.listRecentClosedRuns(u.getId())) {
       Map<String, Object> summary = new LinkedHashMap<>();
@@ -130,6 +139,15 @@ public final class GameSession {
         .orElseThrow(() -> new ApiException(409, "Terima kasus dari papan misi terlebih dahulu."));
   }
 
+  // Tab lama boleh tetap terbuka setelah pemain mengakhiri atau mengulang kasus.
+  // Jangan menerapkan catatan maupun hasil analisisnya pada percobaan yang baru.
+  private Run active(Investigator u, Long expectedRunId) {
+    Run run = active(u);
+    if (expectedRunId != null && run.getId() != expectedRunId)
+      throw new ApiException(409, "Kasus aktif berubah. Muat ulang sebelum melanjutkan.");
+    return run;
+  }
+
   public synchronized Map<String, Object> start(Investigator u, String caseId) {
     CaseFile c = cases.get(caseId);
     if (!progress(u).isUnlocked(previous(c)))
@@ -156,15 +174,24 @@ public final class GameSession {
     return analyze(u, evidenceId, Set.of());
   }
 
-  public synchronized Map<String, Object> analyze(Investigator u, String evidenceId, Set<String> indicators) {
-    Run run = active(u);
-    Investigation inv = loader.load(run, u);
-    Evidence e = inv.getCaseFile().evidence(evidenceId);
-    inv.analyzeEvidence(e, indicators);
-    for (Finding finding : inv.getFindings()) {
-      if (finding.getEvidenceId().equals(evidenceId)) db.saveFinding(inv.getId(), finding);
-    }
-    return state(u);
+  public Map<String, Object> analyze(Investigator u, String evidenceId, Set<String> indicators) {
+    return analyze(u, evidenceId, indicators, null);
+  }
+
+  public synchronized Map<String, Object> analyze(
+      Investigator u, String evidenceId, Set<String> indicators, Long expectedRunId) {
+    // Satu bukti bisa menghasilkan beberapa temuan. Simpan semuanya atau batalkan
+    // seluruh analisis agar jurnal tidak terisi separuh jika koneksi terputus.
+    return db.transaction(() -> {
+      Run run = active(u, expectedRunId);
+      Investigation inv = loader.load(run, u);
+      Evidence evidence = inv.getCaseFile().evidence(evidenceId);
+      inv.analyzeEvidence(evidence, indicators);
+      for (Finding finding : inv.getFindings()) {
+        if (finding.getEvidenceId().equals(evidenceId)) db.saveFinding(inv.getId(), finding);
+      }
+      return state(u);
+    });
   }
 
   public synchronized Map<String, Object> interview(Investigator u, String npc) {
@@ -199,16 +226,20 @@ public final class GameSession {
     });
   }
 
-  public synchronized Map<String, Object> notes(Investigator u, String notes) {
+  public Map<String, Object> notes(Investigator u, String notes) {
+    return notes(u, notes, null);
+  }
+
+  public synchronized Map<String, Object> notes(Investigator u, String notes, Long expectedRunId) {
     if (notes.length() > 4000) throw new ApiException(400, "Catatan maksimal 4000 karakter.");
-    Run run = active(u);
+    Run run = active(u, expectedRunId);
     db.saveNotes(run.getId(), notes);
     return state(u);
   }
 
   public synchronized void position(Investigator u, double x, double y) {
-    if (!Double.isFinite(x) || !Double.isFinite(y) || x < 40 || x > 1120 || y < 130 || y > 650)
-      throw new ApiException(400, "Posisi di luar kantor.");
+    if (!floor.canStand(x, y))
+      throw new ApiException(400, "Posisi harus berada di lantai kosong.");
     db.savePosition(u.getId(), x, y);
   }
 
@@ -235,6 +266,7 @@ public final class GameSession {
           PlayerProgress before = progress(u);
           String caseId = inv.getCaseFile().getId();
           int best = before.getBestScores().getOrDefault(caseId, 0);
+          // Mengulang kasus hanya memberi XP dari kenaikan skor terbaik.
           int earned = Math.max(0, result.getScore() - best) * 5;
           result = result.withXpEarned(earned);
           String appendix=desks.finish(run,desk,result,action,citations,interviewed);

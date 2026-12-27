@@ -157,7 +157,7 @@ public final class GameServlet extends HttpServlet {
         result = game.inspect(investigator, field(data, "evidenceId", 40));
         break;
       case "/analyze":
-        result = game.analyze(investigator, field(data, "evidenceId", 40), indicators(data));
+        result = game.analyze(investigator, field(data, "evidenceId", 40), indicators(data), requestedRun(data));
         break;
       case "/talk":
         result=game.edit(investigator,data.path("runId").asLong(-1),data.path("revision").asInt(-1),
@@ -186,7 +186,7 @@ public final class GameServlet extends HttpServlet {
         result = game.interview(investigator, field(data, "npc", 30));
         break;
       case "/notes":
-        result = game.notes(investigator, field(data, "notes", 4000));
+        result = game.notes(investigator, field(data, "notes", 4000), requestedRun(data));
         break;
       case "/position":
         if (!data.path("x").isNumber() || !data.path("y").isNumber()) {
@@ -298,6 +298,15 @@ public final class GameServlet extends HttpServlet {
   private void bindSession(HttpSession session, Investigator investigator) {
     session.setAttribute("investigatorId", investigator.getId());
     session.setMaxInactiveInterval(7 * 24 * 60 * 60);
+  }
+
+  // Klien sebelum versi ini belum mengirim runId saat menyimpan catatan.
+  private static Long requestedRun(JsonNode data) {
+    if (!data.has("runId")) return null;
+    JsonNode id = data.get("runId");
+    if (!id.isIntegralNumber() || !id.canConvertToLong() || id.longValue() <= 0)
+      throw new ApiException(400, "Nomor percobaan tidak valid.");
+    return id.longValue();
   }
 
   private Map<String, Object> submit(Investigator investigator, JsonNode data) {

@@ -34,7 +34,7 @@
 
 Kamu berperan sebagai seorang investigator digital. Ketika sebuah insiden terjadi, kamu tidak langsung diberi jawaban: jelajahi kantor, wawancarai petugas terkait, analisis bukti, hubungkan temuan, dan tentukan kesimpulan yang dapat dipertanggungjawabkan. Sistem mengevaluasi proses investigasi, memberikan umpan balik, serta menyimpan perkembangan investigator.
 
-| 3 kasus investigasi | 3 jenis bukti | 100 poin per kasus | 70 poin untuk lulus |
+| 5 kasus investigasi | 3 jenis bukti | 100 poin per kasus | 70 poin untuk lulus |
 | :---: | :---: | :---: | :---: |
 | Kampanye dengan progres bertahap | Log, jaringan, dan berkas | Rubrik evaluasi terperinci | Membuka misi berikutnya |
 
@@ -45,7 +45,7 @@ Kamu berperan sebagai seorang investigator digital. Ketika sebuah insiden terjad
 | Fitur | Pengalaman yang ditawarkan |
 | :--- | :--- |
 | 🏢 **Kantor 2.5D interaktif** | Bergerak di lingkungan virtual, berinteraksi dengan objek, dan mengunjungi workstation menggunakan keyboard atau klik. |
-| 📁 **Campaign investigasi** | Tiga kasus fiktif bertahap dengan briefing, NPC, dan bukti yang saling berkaitan. |
+| 📁 **Campaign investigasi** | Lima kasus fiktif bertahap dengan briefing, NPC, dan bukti yang saling berkaitan. |
 | 🔍 **Analisis bukti digital** | Membaca log, meninjau metadata jaringan, memeriksa signature serta hash berkas, dan mencatat temuan. |
 | 🧪 **Laboratorium mandiri** | Simulasi autentikasi serta latihan metadata jaringan dan file yang terpisah dari skor kampanye. |
 | 📓 **Jurnal investigasi** | Mengumpulkan temuan, mencatat observasi, dan memilih bukti yang mendukung kesimpulan. |
@@ -64,6 +64,8 @@ Setiap misi mengajak investigator menguji hipotesis berdasarkan bukti, bukan men
 | **01 — Login di Ujung Malam** | 🔐 Forensik log autentikasi | Apa yang sebenarnya terjadi pada akun pegawai di luar jam kerja? |
 | **02 — Paket yang Tak Pulang** | 🌐 Forensik jaringan | Apakah transfer data yang tidak biasa memiliki bukti cukup untuk dikategorikan sebagai eksfiltrasi? |
 | **03 — Berkas Bermuka Dua** | 📄 Forensik file | Apakah berkas yang dibuka pengguna benar-benar dokumen yang seharusnya, dan apa yang terjadi setelahnya? |
+| **04 — Kunci Setelah Jam Pulang** | Akses dan izin arsip | Apakah hak cetak mencakup ekspor berkas? |
+| **05 — Empat Menit di Halte** | Rekonstruksi kronologi | Kapan pemindai membaca label dan kapan pesan tiba? |
 
 ### Kenali tim investigasi
 
@@ -108,6 +110,8 @@ Urutan wawancara dan pemeriksaan bukti dapat dipilih secara bebas; panduan perma
 Tombol arah dan interaksi pada layar juga tersedia untuk perangkat sentuh.
 
 ### Workstation
+
+Buka [panduan Shift Teknisi](docs/SHIFT-TEKNISI.md) untuk mencoba sambungan kabel VLAN, urutan log, perbandingan salinan, dan konsol interaktif. Ketiga tantangan bersifat opsional dan tidak menambah XP kampanye.
 
 | Lokasi | Aktivitas |
 | :--- | :--- |
@@ -229,7 +233,7 @@ flowchart TD
 ### Database dan autentikasi
 
 - Skema database tersedia di [database/cybercase.sql](database/cybercase.sql), dengan tabel akun, sesi, kasus, investigasi, temuan, wawancara, progres, dan laporan.
-- Data tiga kasus awal tersedia di `src/java/database/seed.json` dan dimuat ketika aplikasi dijalankan.
+- Data lima kasus awal tersedia di `src/java/database/seed.json` dan dimuat ketika aplikasi dijalankan.
 - Kata sandi akun investigator diproses menggunakan PBKDF2-HMAC-SHA256 dengan salt, sedangkan token sesi disimpan dalam bentuk hash SHA-256.
 - Riwayat laporan hanya diambil untuk investigator pemilik investigasi tersebut.
 
@@ -324,7 +328,13 @@ PBO-Cyber-CASE/
 ├── web/
 │   ├── WEB-INF/views/           # Halaman JSP
 │   ├── app.js                   # Integrasi UI dan API
-│   ├── world.js                 # Pergerakan dan interaksi dunia
+│   ├── world.js                 # Input, animasi dan interaksi di kanvas
+│   ├── office.json              # Batas lantai bersama Java dan browser
+│   ├── office.js                # Objek, area klik dan jangkauan interaksi
+│   ├── navigation.js            # Tabrakan kaki dan pencarian jalur
+│   ├── stations.js              # Pemeriksaan bukti dan latihan
+│   ├── console.js               # Tab komputer dan perintah simulasi
+│   ├── technician.js            # Tiga tantangan Shift Teknisi
 │   ├── guide.js                 # Panduan, tutorial, evaluasi
 │   ├── visuals25.js             # Rendering kantor dan karakter
 │   └── office-25d.png           # Aset visual kantor
@@ -340,6 +350,7 @@ Repository menyediakan pengujian untuk logika analisis bukti, penilaian kasus, l
 
 | Area pengujian | File atau lokasi |
 | :--- | :--- |
+| Batas lantai dan navigasi | [OfficeFloorTest.java](test/id/cybercase/OfficeFloorTest.java) dan [terminal.test.mjs](test/web/terminal.test.mjs) |
 | Analisis polimorfik dan validasi bukti | [EvidenceTest.java](test/id/cybercase/EvidenceTest.java) |
 | Evaluasi kasus | [CaseEvaluatorTest.java](test/id/cybercase/service/CaseEvaluatorTest.java) |
 | Laboratorium bukti | [EvidenceServiceTest.java](test/id/cybercase/service/EvidenceServiceTest.java) |

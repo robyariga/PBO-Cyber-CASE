@@ -1,0 +1,29 @@
+{
+  "bounds": [77, 270, 986, 655],
+  "foot": { "halfWidth": 13, "front": 6, "back": 7 },
+  "spawn": { "x": 540, "y": 550 },
+  "obstacles": {
+    "server": [65, 265, 431, 273],
+    "potKiri": [66, 264, 122, 298],
+    "mejaKeputusan": [452, 260, 691, 316],
+    "papan": [710, 256, 934, 274],
+    "potKanan": [900, 260, 986, 310],
+    "terminalLog": [69, 340, 387, 451],
+    "potLog": [377, 359, 419, 438],
+    "kursiLogKiri": [152, 394, 212, 469],
+    "kursiLogKanan": [258, 394, 316, 469],
+    "terminalJaringan": [593, 350, 832, 455],
+    "laciJaringan": [779, 373, 842, 476],
+    "kursiJaringan": [669, 391, 744, 487],
+    "rakKiri": [40, 466, 87, 660],
+    "mejaBerkas": [84, 538, 412, 667],
+    "lemari": [413, 526, 472, 641],
+    "kardus": [469, 558, 519, 638],
+    "mejaBundar": [814, 492, 1024, 650],
+    "kursiTamuKiri": [839, 466, 895, 519],
+    "kursiTamuKanan": [945, 466, 1006, 519],
+    "raka": [348, 278, 388, 306],
+    "sari": [515, 453, 555, 481],
+    "naya": [924, 368, 964, 396]
+  }
+}

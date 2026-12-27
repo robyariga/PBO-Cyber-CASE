@@ -1,0 +1,39 @@
+package id.cybercase;
+
+import static org.junit.Assert.*;
+import id.cybercase.domain.OfficeFloor;
+import id.cybercase.infra.Json;
+import java.io.File;
+import java.io.IOException;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+public class OfficeFloorTest {
+  private static OfficeFloor floor;
+
+  @BeforeClass
+  public static void loadMap() throws IOException {
+    floor = Json.MAPPER.readValue(new File("web/office.json"), OfficeFloor.class);
+  }
+
+  @Test
+  public void officeAndDeskEdges() {
+    assertTrue(floor.canStand(floor.spawn().x(), floor.spawn().y()));
+    assertTrue(floor.canStand(344, 532));
+    assertFalse(floor.canStand(344, 532.01));
+    assertTrue(floor.canStand(762, 462));
+    assertFalse(floor.canStand(762, 461.99));
+    assertTrue(floor.canStand(640, 336));
+    assertFalse(floor.canStand(180, 370));
+  }
+
+  @Test
+  public void furnitureAndWalls() {
+    for (var box : floor.obstacles().values()) {
+      assertFalse(floor.canStand((box.get(0) + box.get(2)) / 2.0, (box.get(1) + box.get(3)) / 2.0));
+    }
+    assertFalse(floor.canStand(990, 370));
+    assertFalse(floor.canStand(Double.NaN, 400));
+    assertFalse(floor.canStand(540, Double.POSITIVE_INFINITY));
+  }
+}

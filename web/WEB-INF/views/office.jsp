@@ -8,7 +8,8 @@
  <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css?v=gerak5">
  <link rel="stylesheet" href="<%= request.getContextPath() %>/style25.css?v=gerak5">
  <link rel="stylesheet" href="shift.css?v=gerak5">
- <script type="module" src="<%= request.getContextPath() %>/app.js?v=gerak5"></script>
+ <link rel="stylesheet" href="console.css?v=office4">
+ <script type="module" src="<%= request.getContextPath() %>/app.js?v=office4"></script>
 </head>
 <body>
 <section id="authScreen" class="auth-screen">
