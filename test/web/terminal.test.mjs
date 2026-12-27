@@ -17,8 +17,8 @@ function office(x,y){
 }
 
 for(const [id,positions,chairs] of [
-  ['logs',[[182,448],[285,464],[400,390],[180,282]],[[182,452],[285,451]]],
-  ['network',[[703,480],[710,512],[710,540],[860,390],[776,272]],[[704,477]]]
+  ['logs',[[182,448],[285,464],[240,480]],[[182,452],[285,451]]],
+  ['network',[[703,480],[710,496]],[[704,477]]]
 ]){
   const desk=OBJECTS.find(o=>o.id===id);
   test(`${id}: keyboard and click match the hint around the desk`,()=>{
@@ -59,7 +59,7 @@ test('Clicking the current marker selects its destination, including the NPC abo
 
 test('Nearby colleagues, other desks and empty floor keep their own interactions',()=>{
   for(const [x,y,id] of [[340,285,'raka'],[930,390,'naya'],[535,490,'sari'],
-                         [430,570,'files'],[570,335,'report'],[830,280,'board']]){
+                         [304,640,'files'],[570,335,'report'],[830,280,'board']]){
     assert.equal(office(x,y).world.nearest()?.id,id);
   }
   const {world,opened,errors}=office(620,580);
@@ -108,7 +108,8 @@ test('Automatic walking between the mission board and decision desk uses the ais
     const start=OBJECTS.find(o=>o.id===from),dest=OBJECTS.find(o=>o.id===to);
     const {world,opened,errors}=office(start.x,start.y);
     world.go(dest.x,dest.y,dest);
-    assert.ok(world.path.some(p=>p.x===640&&p.y>=310&&p.y<=347));
+    const route=[world.player,...world.path];
+    assert.ok(route.slice(1).some((p,i)=>Math.min(route[i].x,p.x)<=640&&Math.max(route[i].x,p.x)>=640&&p.y>=310&&p.y<=347));
     for(let i=0;i<360;i++)world.tick(1/60);
     assert.deepEqual(opened,[to]);
     assert.deepEqual(errors,[]);
@@ -144,4 +145,47 @@ test('Both directions through the lower aisle work on foot and by clicking',()=>
       assert.deepEqual([...errors,...opened],[]);
     }
   }
+});
+
+for(const [id,pts] of Object.entries({
+ files:[[428,530],[420,488],[245,466],[74,530],[530,565]],
+ network:[[860,390],[776,272],[710,540],[576,390]],
+ logs:[[400,390],[180,282],[227,496]],report:[[704,266],[438,238]]
+})){
+ test(id+' hanya bisa dibuka dari depan, klik mengantar dan menghadap meja',()=>{
+  const desk=OBJECTS.find(o=>o.id===id);
+  for(const [x,y] of pts){
+   const {world,opened}=office(x,y);
+   assert.notEqual(world.nearest()?.id,id);
+   world.interact(desk);assert.deepEqual(opened,[]);
+   world.go(desk.x,desk.y,desk);assert.deepEqual(opened,[]);
+   assert.ok(world.path.length);
+   for(let i=0;i<1200&&world.path.length;i++)world.tick(1/60);
+   assert.deepEqual(opened,[id]);assert.equal(world.player.dir,3);
+   const [l,r,t,b]=desk.front,p=world.player;
+   assert.ok(p.x>=l&&p.x<=r&&p.y>=t&&p.y<=b);
+  }
+ });
+}
+test('Lorong antara terminal log dan berkas terbuka ke kiri termasuk area lampu',()=>{
+ for(const y of [446,456,474,488,496,512,532]){
+  const {world}=office(438,y);
+  world.keys.add('arrowleft');
+  for(let i=0;i<120;i++)world.tick(1/60);
+  assert.ok(world.player.x<140);assert.equal(world.player.y,y);
+ }
+});
+
+test('Jalan berkelanjutan di grid, tombol arah membatalkan tujuan sebelumnya',()=>{
+ const {world,opened}=office(540,550);
+ const dest=OBJECTS.find(o=>o.id==='files');
+ world.go(dest.x,dest.y,dest);
+ for(let i=0;i<12;i++){
+  const {x,y}=world.player;
+  world.tick(1/60);
+  assert.ok(Math.hypot(world.player.x-x,world.player.y-y)>1);
+ }
+ world.stop();world.keys.add('arrowright');
+ for(let i=0;i<50;i++)world.tick(1/60);
+ assert.deepEqual(opened,[]);
 });

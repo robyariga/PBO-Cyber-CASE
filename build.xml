@@ -2,4 +2,31 @@
 <project name="CyberCase" default="default" basedir=".">
     <description>Build CyberCase menjadi WAR untuk Tomcat.</description>
     <import file="nbproject/build-impl.xml"/>
+    <!-- Opsional, hanya untuk Tomcat dengan konfigurasi lokal yang disiapkan pemilik. -->
+    <target name="-cc-db-check" depends="init">
+        <property file="${j2ee.server.home}/conf/cybercase-runtime.properties"/>
+        <condition property="cc.db.start">
+            <and>
+                <isset property="cc.db.port"/>
+                <available file="${cc.db.home}/bin/mariadbd.exe"/>
+                <available file="${cc.db.data}/cybercase/users.frm"/>
+                <not><socket server="127.0.0.1" port="${cc.db.port}"/></not>
+            </and>
+        </condition>
+    </target>
+    <target name="-pre-run-deploy" depends="-cc-db-check" if="cc.db.start">
+        <echo>Menyalakan MariaDB lokal CyberCase pada port ${cc.db.port}.</echo>
+        <exec executable="${cc.db.home}/bin/mariadbd.exe" spawn="true" dir="${cc.db.home}">
+            <arg value="--no-defaults"/>
+            <arg value="--basedir=${cc.db.home}"/>
+            <arg value="--datadir=${cc.db.data}"/>
+            <arg value="--bind-address=127.0.0.1"/>
+            <arg value="--port=${cc.db.port}"/>
+            <arg value="--log-error=${cc.db.data}/../mariadb-local.log"/>
+        </exec>
+        <waitfor maxwait="25" maxwaitunit="second" timeoutproperty="cc.db.timeout">
+            <socket server="127.0.0.1" port="${cc.db.port}"/>
+        </waitfor>
+        <fail if="cc.db.timeout" message="MariaDB belum siap. Periksa log instance lokal CyberCase."/>
+    </target>
 </project>

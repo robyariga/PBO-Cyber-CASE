@@ -1,0 +1,402 @@
+{
+  "case-1": {
+    "raka": {
+      "open": {
+        "prompt": "Kenapa akun Mira bikin kamu khawatir?",
+        "reply": "Jam dua pagi, akun Mira dipakai. Padahal dia masuk jam delapan. Aku juga nggak menjadwalkan perbaikan malam itu."
+      },
+      "follow": {
+        "prompt": "Apa mungkin Mira kerja dari rumah?",
+        "reply": "Akun Mira cuma boleh dipakai dari komputer kantor. Aku sudah cek, akses dari rumah dimatikan."
+      },
+      "auth-log": {
+        "prompt": "Bagaimana cara tahu ada yang berhasil masuk?",
+        "reply": "Lihat baris setelah dua belas percobaan gagal. Kalau muncul nomor sesi, ikuti nomor itu. Nama akun saja belum memberi tahu siapa orangnya."
+      },
+      "session-log": {
+        "prompt": "Setelah masuk, apa yang dibuka?",
+        "reply": "Ada yang membaca arsip keuangan. Lihat jamnya, cuma semenit setelah sesi dimulai."
+      },
+      "shift-file": {
+        "prompt": "Bagian mana yang perlu saya cocokkan?",
+        "reply": "Bandingkan alamat komputer Mira di jadwal itu dengan alamat asal di catatan masuk. Angkanya sama nggak?"
+      },
+      "dispute": {
+        "prompt": "Mungkin cuma salah ketik berkali-kali?",
+        "reply": "Bisa saja. Tapi salah ketik cuma menjelaskan percobaan yang gagal. Apa yang terjadi setelah itu?"
+      }
+    },
+    "naya": {
+      "open": {
+        "prompt": "Naya, bisa lacak asal akses akun Mira?",
+        "reply": "Bisa. Tiap kali orang mencoba masuk, alamat asalnya tercatat. Coba buka catatan masuk di sebelah kiri."
+      },
+      "follow": {
+        "prompt": "Kalau alamatnya sama, berarti orangnya sama?",
+        "reply": "Belum tentu. Satu jaringan bisa dipakai banyak orang. Aku biasanya cek nomor sesinya juga."
+      },
+      "auth-log": {
+        "prompt": "Kenapa alamat yang ini terus muncul?",
+        "reply": "Percobaan yang gagal dan yang diterima sama-sama datang dari alamat itu. Coba cek apa alamatnya milik kantor."
+      },
+      "session-log": {
+        "prompt": "Apa arti nomor di samping tulisan sesi?",
+        "reply": "Itu penanda satu kunjungan. Cari nomor yang sama di catatan masuk, lalu cocokkan jamnya."
+      },
+      "shift-file": {
+        "prompt": "Alamat komputer Mira ada di sini. Lalu?",
+        "reply": "Nah, sekarang bandingkan dengan alamat yang muncul jam dua pagi. Lihat angkanya dari kiri."
+      },
+      "dispute": {
+        "prompt": "Apa ini koneksi biasa dari rumah?",
+        "reply": "Kalau lewat jaringan kantor, alamatnya harus masuk daftar. Coba cek baris paling bawah di jejak sesi."
+      }
+    },
+    "sari": {
+      "open": {
+        "prompt": "Bu Sari, kapan Mira biasanya datang?",
+        "reply": "Mira datang jam delapan pagi. Biasanya kami berpapasan di depan ruang arsip."
+      },
+      "follow": {
+        "prompt": "Di mana saya bisa cek jadwalnya?",
+        "reply": "Di Meja Berkas. Di sana juga ada keterangan apakah Mira boleh bekerja dari luar kantor."
+      },
+      "auth-log": {
+        "prompt": "Nama Mira tercatat. Apa dia yang masuk?",
+        "reply": "Yang tertulis di situ nama akunnya. Saya sendiri tidak melihat siapa yang memakai komputer."
+      },
+      "session-log": {
+        "prompt": "Arsip apa yang sempat dibuka?",
+        "reply": "Arsip keuangan. Lihat baris yang mencatat kegiatan membaca. Ada jamnya juga."
+      },
+      "shift-file": {
+        "prompt": "Jadwal ini bisa dipercaya?",
+        "reply": "Sudah saya cocokkan dengan salinan dari bagian pegawai. Isinya sama."
+      },
+      "dispute": {
+        "prompt": "Mungkin Mira dapat giliran malam?",
+        "reply": "Di jadwal yang saya pegang, Mira masuk pagi. Kalau ada pengecualian, Raka yang tahu soal izinnya."
+      }
+    }
+  },
+  "case-2": {
+    "naya": {
+      "open": {
+        "prompt": "Naya, ada apa dengan komputer nomor tujuh?",
+        "reply": "Aku lagi makan waktu grafiknya mendadak naik. Delapan ratus empat puluh megabita terkirim dalam tiga menit. Ke mana, ya?"
+      },
+      "follow": {
+        "prompt": "Apa yang bisa kamu lihat dari sini?",
+        "reply": "Aku bisa lihat alamat tujuan dan ukuran kirimannya. Isinya terkunci. Coba periksa catatan pengiriman di mejaku."
+      },
+      "net-flow": {
+        "prompt": "Angka sebesar ini menunjukkan apa?",
+        "reply": "Itu jumlah data yang keluar. Coba lihat baris terakhir. Apa alat kita sempat menyimpan isinya?"
+      },
+      "proxy-log": {
+        "prompt": "Kenapa isi kiriman kosong di catatan ini?",
+        "reply": "Datanya dikirim dalam bentuk tersandi. Alat kita melihat sambungannya, tapi nggak bisa membaca isinya."
+      },
+      "transfer-file": {
+        "prompt": "Bisa jadi ini salinan cadangan kantor?",
+        "reply": "Biasanya baru jalan jam sebelas malam. Coba cocokkan juga alamat tujuannya dengan yang ada di daftar resmi."
+      },
+      "dispute": {
+        "prompt": "Kalau sebesar itu, pasti data kantor bocor, kan?",
+        "reply": "Tunggu dulu. Kita tahu ada kiriman besar. Tapi coba tunjukkan satu saja nama berkas yang ikut terkirim."
+      }
+    },
+    "raka": {
+      "open": {
+        "prompt": "Apa ada jadwal pengiriman dari komputer tujuh?",
+        "reply": "Ada jadwal pencadangan tiap malam. Kalau ada kiriman lain, harus ada surat izin. Sari pegang daftarnya."
+      },
+      "follow": {
+        "prompt": "Kalau dikirim otomatis, masih perlu izin?",
+        "reply": "Iya. Program otomatis pun punya jadwal dan alamat tujuan yang sudah ditetapkan."
+      },
+      "net-flow": {
+        "prompt": "Apa arti tujuan tidak dikenal?",
+        "reply": "Alamat itu belum ada di daftar kita. Yang perlu kita cari sekarang, ada izin khusus atau nggak?"
+      },
+      "proxy-log": {
+        "prompt": "Siapa yang mengirim data ini?",
+        "reply": "Yang tercatat akun layanan. Program bisa memakainya sendiri. Kita belum tahu siapa yang mengatur pengirimannya."
+      },
+      "transfer-file": {
+        "prompt": "Ada izin untuk kiriman pagi ini?",
+        "reply": "Aku nggak menemukan permintaan untuk jam itu. Coba bandingkan juga alamat tujuannya."
+      },
+      "dispute": {
+        "prompt": "Kalau tidak ada yang gagal masuk, berarti aman?",
+        "reply": "Belum tentu. Akun yang sah juga bisa mengirim data ke alamat yang salah."
+      }
+    },
+    "sari": {
+      "open": {
+        "prompt": "Bu Sari, ada catatan pengiriman pagi ini?",
+        "reply": "Saya simpan daftar pengiriman resmi di Meja Berkas. Kita perlu jam pengiriman dan nomor komputernya."
+      },
+      "follow": {
+        "prompt": "Apa yang tertulis di daftar itu?",
+        "reply": "Jadwal rutin, alamat tujuan, dan izin tambahan kalau ada perubahan."
+      },
+      "net-flow": {
+        "prompt": "Apa jumlah ini cocok dengan daftar Ibu?",
+        "reply": "Daftar saya tidak mencantumkan ukuran kiriman. Tapi alamat tujuannya bisa kita cocokkan."
+      },
+      "proxy-log": {
+        "prompt": "Bisakah Ibu cek dokumen apa yang terkirim?",
+        "reply": "Saya perlu nama atau salinan dokumennya. Di catatan ini saya belum melihat keduanya."
+      },
+      "transfer-file": {
+        "prompt": "Apa ada perubahan jadwal?",
+        "reply": "Yang tercatat tetap jam sebelas malam. Saya juga tidak menemukan izin tambahan untuk pagi itu."
+      },
+      "dispute": {
+        "prompt": "Jadi semua berkas kita sudah tersebar?",
+        "reply": "Saya belum berani bilang begitu. Kita bahkan belum tahu dokumen apa yang ada di dalam kiriman itu."
+      }
+    }
+  },
+  "case-3": {
+    "sari": {
+      "open": {
+        "prompt": "Bu Sari, apa yang terjadi saat membuka tagihan?",
+        "reply": "Saya klik sekali. Layar langsung kosong. Aneh, biasanya halaman pertama langsung muncul."
+      },
+      "follow": {
+        "prompt": "Apa Ibu sempat melihat nama lengkap berkasnya?",
+        "reply": "Saya cuma lihat gambar dokumen. Nama lengkapnya tidak kelihatan. Coba bandingkan dengan salinan asli di meja saya."
+      },
+      "invoice-file": {
+        "prompt": "Dari mana salinan pembanding ini?",
+        "reply": "Saya minta langsung ke pengirim lewat jalur lain. Coba periksa apakah kedua berkas itu benar-benar sama."
+      },
+      "process-log": {
+        "prompt": "Apa Ibu membuka program lain setelah itu?",
+        "reply": "Tidak. Saya malah menunggu tagihannya muncul. Kenapa ada program lain yang jalan sedetik kemudian?"
+      },
+      "process-net": {
+        "prompt": "Apa Ibu mengirim sesuatu setelah membuka tagihan?",
+        "reply": "Tidak, saya belum sempat melakukan apa pun. Saya bahkan belum sempat membaca tagihannya."
+      },
+      "dispute": {
+        "prompt": "Mungkinkah tagihannya cuma rusak?",
+        "reply": "Awalnya saya pikir begitu. Lalu saya lihat ada program lain yang terbuka. Padahal saya cuma klik sekali."
+      }
+    },
+    "raka": {
+      "open": {
+        "prompt": "Raka, kenapa gambar dokumen bisa menipu?",
+        "reply": "Komputer Sari menyembunyikan akhiran nama berkas. Coba lihat nama lengkapnya di Meja Berkas."
+      },
+      "follow": {
+        "prompt": "Apa yang paling penting dari namanya?",
+        "reply": "Bagian paling belakang. Tapi biar yakin, cocokkan juga dengan penanda di dalam berkas."
+      },
+      "invoice-file": {
+        "prompt": "Kenapa sidik jari kedua berkas ini berbeda?",
+        "reply": "Kalau isinya sama persis, sidik jarinya juga sama. Sekarang lihat penanda jenis berkas di baris kedua."
+      },
+      "process-log": {
+        "prompt": "Dari mana program kedua ini muncul?",
+        "reply": "Ikuti tanda panah. Di sebelah kiri ada program yang memulai, di kanan ada program yang dijalankan."
+      },
+      "process-net": {
+        "prompt": "Apa hubungan koneksi ini dengan tagihan?",
+        "reply": "Lihat nomor program induknya di baris terakhir. Cari nomor yang sama di catatan program."
+      },
+      "dispute": {
+        "prompt": "Bukankah namanya sudah bertuliskan PDF?",
+        "reply": "Iya, tapi masih ada akhiran lain setelah itu. Coba baca namanya sampai habis."
+      }
+    },
+    "naya": {
+      "open": {
+        "prompt": "Naya, apa yang terlihat dari jaringan?",
+        "reply": "Ada kiriman dari komputer Sari. Aku penasaran, apa itu terjadi sebelum atau sesudah tagihannya dibuka?"
+      },
+      "follow": {
+        "prompt": "Gimana caranya biar kita nggak salah urut?",
+        "reply": "Pakai jam yang sama. Lalu lihat sampai ke detiknya, karena semuanya terjadi cepat sekali."
+      },
+      "invoice-file": {
+        "prompt": "Apa alamat tujuan bisa dilihat dari berkas ini?",
+        "reply": "Di sini cuma ada ciri berkasnya. Kalau mau tahu dia terhubung ke mana, buka catatan jaringan."
+      },
+      "process-log": {
+        "prompt": "Program mana yang perlu kita ikuti?",
+        "reply": "Lihat yang muncul sedetik setelah tagihannya dibuka. Cari namanya di catatan jaringan."
+      },
+      "process-net": {
+        "prompt": "Apa yang janggal dari kiriman itu?",
+        "reply": "Baru beberapa detik sejak Sari mengeklik tagihan, sudah ada data keluar. Tujuannya juga nggak dikenal."
+      },
+      "dispute": {
+        "prompt": "Kalau jamnya berdekatan, pasti berkaitan?",
+        "reply": "Bisa saja kebetulan. Coba cari nomor program yang sama di kedua catatan."
+      }
+    }
+  },
+  "arsip": {
+    "sari": {
+      "open": {
+        "prompt": "Bu Sari, kapan terakhir Ibu memegang kartu itu?",
+        "reply": "Jam enam lewat empat puluh satu, saya titipkan kartu di loket. Setelah itu saya pulang. Kenapa, ada yang pakai?"
+      },
+      "follow": {
+        "prompt": "Dokumen apa yang seharusnya dikerjakan malam itu?",
+        "reply": "Katalog di map biru. Tadi saya lihat ada dua surat lembur. Jangan sampai tertukar, ya."
+      },
+      "gate": {
+        "prompt": "Catatan ini menyebut kartu Ibu masuk lagi. Kok bisa?",
+        "reply": "Itu yang membuat saya bingung. Kartunya memang milik saya, tapi waktu itu sudah saya titipkan."
+      },
+      "spool": {
+        "prompt": "Apa yang Ibu kenali dari daftar cetak ini?",
+        "reply": "Yang pertama itu katalog kami. Tapi daftar gaji? Berkas itu biasanya disimpan terpisah, di map merah."
+      },
+      "permit": {
+        "prompt": "Kenapa ada dua surat lembur?",
+        "reply": "Dua tim bekerja malam itu. Coba periksa kartu dan nomor mesin di masing-masing surat."
+      },
+      "dispute": {
+        "prompt": "Kalau kartu Ibu yang dipakai, apa Ibu yang mencetak?",
+        "reply": "Saya paham kenapa Anda bertanya. Tapi siapa yang mengambil kartu itu di loket? Itu yang belum kita tahu."
+      }
+    },
+    "raka": {
+      "open": {
+        "prompt": "Raka, bagaimana cara melacak kartu itu?",
+        "reply": "Setiap kali kartu membuka komputer, ada nomor sesi. Cari nomor itu di catatan pintu dan catatan cetak."
+      },
+      "follow": {
+        "prompt": "Apa nomor sesi bisa menunjukkan siapa pelakunya?",
+        "reply": "Nomor itu menghubungkan kegiatan di satu komputer. Siapa yang memegang kartu, itu pertanyaan lain."
+      },
+      "gate": {
+        "prompt": "Nomor mana yang harus saya ikuti?",
+        "reply": "Lihat baris saat kartu membuka komputer. Ada nomor sesi di ujungnya. Bawa nomor itu ke daftar cetak."
+      },
+      "spool": {
+        "prompt": "Apa bedanya ekspor dan cetak di sini?",
+        "reply": "Ekspor membuat salinan digital. Cetak menghasilkan kertas. Cek kapan masing-masing terjadi."
+      },
+      "permit": {
+        "prompt": "Bagaimana cara membaca izin ini?",
+        "reply": "Mulai dari nomor kartu. Baru cocokkan komputer, jenis pekerjaan, dan jam berakhirnya izin."
+      },
+      "dispute": {
+        "prompt": "Bukankah ada izin sampai jam delapan malam?",
+        "reply": "Ada. Sekarang lihat nomor kartu di surat itu. Apa sama dengan kartu yang membuka komputer?"
+      }
+    },
+    "naya": {
+      "open": {
+        "prompt": "Naya, bisa bantu urutkan kejadian di ruang cetak?",
+        "reply": "Bisa. Mulai dari kartu masuk, lalu cari kapan komputer dibuka. Terakhir baru kita lihat daftar cetaknya."
+      },
+      "follow": {
+        "prompt": "Kenapa urutannya penting?",
+        "reply": "Karena ada batas waktu lembur. Selisih beberapa menit saja bisa mengubah kesimpulan kita."
+      },
+      "gate": {
+        "prompt": "Apa jam masuk sama dengan jam mulai kerja?",
+        "reply": "Ada jeda dua menit. Kartunya dipakai masuk ruangan dulu, baru dipakai membuka komputer."
+      },
+      "spool": {
+        "prompt": "Apa dua pekerjaan ini berasal dari komputer yang sama?",
+        "reply": "Coba lihat nomor mesin dan nomor sesi. Keduanya muncul lagi saat daftar gaji dicetak."
+      },
+      "permit": {
+        "prompt": "Izin mana yang cocok dengan jam cetak?",
+        "reply": "Jangan pilih dari jamnya saja. Pastikan nomor mesinnya juga cocok."
+      },
+      "dispute": {
+        "prompt": "Tapi komputernya dibuka sebelum izin habis, kan?",
+        "reply": "Iya. Tapi jam berapa daftar gaji disalin? Itu kejadian yang berbeda."
+      }
+    }
+  },
+  "halte": {
+    "naya": {
+      "open": {
+        "prompt": "Naya, kenapa pemindai yang hilang itu muncul lagi?",
+        "reply": "Pesannya baru sampai jam lima lewat empat puluh tujuh. Padahal busnya sudah pergi. Kok bisa, ya?"
+      },
+      "follow": {
+        "prompt": "Apa mungkin pesan itu terlambat sampai?",
+        "reply": "Bisa banget. Sinyal di halte sempat hilang. Coba lihat dulu kapan alatnya mencatat pemindaian."
+      },
+      "scan": {
+        "prompt": "Kenapa nomor yang sama muncul dua kali?",
+        "reply": "Yang pertama saat label dibaca. Yang kedua saat pesannya masuk antrean karena nggak ada sinyal."
+      },
+      "queue": {
+        "prompt": "Apa arti tanda kirim ulang ini?",
+        "reply": "Pesan lama dicoba lagi saat jaringan pulih. Cari nomor pesan itu di memori alatnya."
+      },
+      "clock": {
+        "prompt": "Jam mana yang harus saya ikuti?",
+        "reply": "Pakai jam halte. Saat itu jam di alat tertinggal empat menit. Coba hitung lagi waktu pemindaiannya."
+      },
+      "dispute": {
+        "prompt": "Kalau pesannya baru sampai, apa alatnya masih dipakai?",
+        "reply": "Belum tentu. Aku juga sempat terkecoh. Coba pisahkan jam orang memindai dari jam server menerima."
+      }
+    },
+    "raka": {
+      "open": {
+        "prompt": "Raka, apa kita bisa tahu kapan alatnya dipakai?",
+        "reply": "Buka catatan di alat dulu. Jam yang tercatat di sana perlu dicocokkan dengan jam halte."
+      },
+      "follow": {
+        "prompt": "Apa jam alat sering berubah?",
+        "reply": "Selisihnya tetap pagi itu. Begitu tahu selisihnya, kamu bisa memperbaiki urutan waktunya."
+      },
+      "scan": {
+        "prompt": "Apa arti layar terkunci di baris terakhir?",
+        "reply": "Setelah itu orang perlu membuka kunci untuk memindai lagi. Coba cari apa ada pemindaian baru."
+      },
+      "queue": {
+        "prompt": "Apakah kirim ulang perlu membuka kunci?",
+        "reply": "Nggak. Kalau sudah masuk antrean, pesan bisa terkirim sendiri begitu ada sinyal."
+      },
+      "clock": {
+        "prompt": "Kalau jam alat tertinggal, harus ditambah atau dikurangi?",
+        "reply": "Bayangkan di halte sudah jam setengah enam. Angka di alat masih lebih kecil. Supaya sama, harus diapakan?"
+      },
+      "dispute": {
+        "prompt": "Apa kurir yang memakai alat setelah bus pergi?",
+        "reply": "Kita perlu bukti ada pemindaian baru dulu. Nama peminjam saja belum cukup."
+      }
+    },
+    "sari": {
+      "open": {
+        "prompt": "Bu Sari, kapan pemindai dilaporkan hilang?",
+        "reply": "Jam lima lewat empat puluh tiga. Kurir menelepon setelah bus berangkat. Jadwalnya ada di meja saya."
+      },
+      "follow": {
+        "prompt": "Kurir melihat jam yang mana?",
+        "reply": "Jam besar di halte. Itu juga yang dipakai untuk mencatat keberangkatan bus."
+      },
+      "scan": {
+        "prompt": "Apa label kuning ini cocok dengan catatan kurir?",
+        "reply": "Ya, itu label terakhir yang dia ingat. Tapi jam yang dia sebut berasal dari jam halte."
+      },
+      "queue": {
+        "prompt": "Jam terima ini sesudah laporan hilang. Aneh, ya?",
+        "reply": "Saya juga sempat kaget. Lalu Naya mengingatkan saya, jam surat tiba bisa berbeda dari jam surat dikirim."
+      },
+      "clock": {
+        "prompt": "Apa jadwal bus ini sudah diperiksa?",
+        "reply": "Sudah. Bus berangkat tepat jam lima lewat empat puluh. Pakai waktu itu sebagai pembanding."
+      },
+      "dispute": {
+        "prompt": "Apa kurir keliru saat melaporkan kehilangan?",
+        "reply": "Saya belum melihat alasannya. Mari cocokkan dulu jam di alat dengan jam yang dilihat kurir."
+      }
+    }
+  }
+}

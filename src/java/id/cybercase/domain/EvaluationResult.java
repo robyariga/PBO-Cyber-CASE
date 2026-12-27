@@ -3,6 +3,7 @@ package id.cybercase.domain;
 import java.util.List;
 
 public final class EvaluationResult {
+  public static final int PASS = 70;
   public record Criterion(String label, int points, int maximum, String advice) {}
 
   private final boolean correctVerdict;
@@ -30,7 +31,7 @@ public final class EvaluationResult {
   }
 
   public boolean isPassed() {
-    return getScore() >= 70;
+    return getScore() >= PASS;
   }
 
   public boolean isCorrectVerdict() {

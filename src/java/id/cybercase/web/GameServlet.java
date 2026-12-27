@@ -159,6 +159,29 @@ public final class GameServlet extends HttpServlet {
       case "/analyze":
         result = game.analyze(investigator, field(data, "evidenceId", 40), indicators(data));
         break;
+      case "/talk":
+        result=game.edit(investigator,data.path("runId").asLong(-1),data.path("revision").asInt(-1),
+            field(data,"npc",30),field(data,"question",40),null,null);
+        break;
+      case "/board":
+        JsonNode points=data.path("positions"), edges=data.path("links");
+        if(!points.isObject() || !edges.isArray()) throw new ApiException(400,"Papan tidak valid.");
+        Map<String,CaseDesk.Point> positions=new LinkedHashMap<>();
+        for(var it=points.fields();it.hasNext();) {
+          var entry=it.next();
+          var x=entry.getValue().path("x"); var y=entry.getValue().path("y");
+          if(!x.isInt()||!y.isInt()) throw new ApiException(400,"Koordinat tidak valid.");
+          positions.put(entry.getKey(),new CaseDesk.Point(x.intValue(),y.intValue()));
+        }
+        List<CaseDesk.Link> links=new ArrayList<>();
+        for(JsonNode edge:edges) {
+          if(!edge.path("cite").isBoolean()) throw new ApiException(400,"Rujukan tidak valid.");
+          links.add(new CaseDesk.Link(field(edge,"from",50),field(edge,"to",50),
+              field(edge,"kind",30),edge.get("cite").booleanValue()));
+        }
+        result=game.edit(investigator,data.path("runId").asLong(-1),data.path("revision").asInt(-1),
+            null,null,positions,links);
+        break;
       case "/interview":
         result = game.interview(investigator, field(data, "npc", 30));
         break;
@@ -285,14 +308,15 @@ public final class GameServlet extends HttpServlet {
       throw new ApiException(400, "Keputusan tidak valid.");
     }
     JsonNode references = data.path("citations");
-    if (!references.isArray() || references.size() > 3) {
+    if (!references.isArray()) {
       throw new ApiException(400, "Rujukan bukti tidak valid.");
     }
     Set<String> citations = new HashSet<>();
     for (JsonNode reference : references) {
-      citations.add(reference.asText());
+      if(!reference.isTextual()||!citations.add(reference.asText())) throw new ApiException(400,"Rujukan tidak valid.");
     }
-    return game.submit(investigator, verdict, field(data, "reason", 2000), citations);
+    return game.submit(investigator, verdict, field(data, "reason", 2000), citations, data.path("action").asText(""),
+        data.path("runId").asLong(-1),data.path("revision").asInt(-1));
   }
 
   private void downloadReport(

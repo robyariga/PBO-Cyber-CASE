@@ -81,6 +81,14 @@ public final class LogEvidence extends Evidence {
               + " kali). Periksa juga waktu dan asal koneksi."));
     }
     String raw = getRaw().toLowerCase(java.util.Locale.ROOT);
+    String observation = switch (getId()) {
+      case "gate" -> "Kartu masuk dan sesi terminal dicatat terpisah. Cocokkan nomor sesi pada antrean cetak.";
+      case "spool" -> "Pratinjau, ekspor, dan cetak adalah tiga tindakan berbeda. Periksa izin untuk masing-masing.";
+      case "scan" -> "Dua peristiwa memakai nomor Q22. Jam berasal dari pemindai, periksa kalibrasinya.";
+      case "queue" -> "Pesan Q22 diterima setelah jaringan pulih. Cari waktu pembuatan di perangkat asal.";
+      default -> null;
+    };
+    if (observation != null) return List.of(finding("Kronologi", Severity.MEDIUM, observation));
     if (raw.contains("powershell") && raw.contains("encodedcommand"))
       return List.of(
           finding(

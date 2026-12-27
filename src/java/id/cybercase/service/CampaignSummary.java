@@ -24,10 +24,10 @@ public record CampaignSummary(
     return new Skill(name, done.size(), cases.size(), advice(cases, missing, tip));
   }
 
-  static String grade(int total) {
-    if (total == 300) return "Sempurna";
-    if (total >= 270) return "Istimewa";
-    if (total >= 240) return "Sangat Baik";
+  static String grade(int total, int count) {
+    if (total == count * 100) return "Sempurna";
+    if (total >= count * 90) return "Istimewa";
+    if (total >= count * 80) return "Sangat Baik";
     return "Baik";
   }
 
@@ -37,7 +37,7 @@ public record CampaignSummary(
     for (var mission : cases) {
       byId.put(mission.getId(), mission);
       int score = progress.getBestScores().getOrDefault(mission.getId(), 0);
-      if (score >= 70) passed++;
+      if (score >= EvaluationResult.PASS) passed++;
       total += score;
     }
     int count = cases.size();
@@ -56,8 +56,8 @@ public record CampaignSummary(
       // Old reports did not always store the five-part breakdown.
       if (fact.score() == 100 || fact.rationalePoints() == 15) reasons.add(id);
       if (fact.citations() == mission.getEvidences().size()) cited.add(id);
-      if (fact.correct() || fact.score() >= 70) decisions.add(id);
-      if (fact.score() >= 70 && passedCases.add(id) && passedCases.size() == count) finish = fact;
+      if (fact.correct() || fact.score() >= EvaluationResult.PASS) decisions.add(id);
+      if (fact.score() >= EvaluationResult.PASS && passedCases.add(id) && passedCases.size() == count) finish = fact;
     }
     Map<String, Integer> required = new HashMap<>(), analyzed = new HashMap<>();
     Map<String, Set<String>> missing = new HashMap<>();
@@ -86,12 +86,12 @@ public record CampaignSummary(
           advice(cases, missing.getOrDefault(station[0], Set.of()), station[2])));
     }
     skills.add(evaluation("Penjelasan indikator", cases, reasons,
-        "jelaskan ketiga konsep yang dinilai di bagian alasan."));
+        "jelaskan semua konsep yang dinilai di bagian alasan."));
     skills.add(evaluation("Pengaitan bukti", cases, cited,
-        "rujuk ketiga bukti dalam satu laporan dan jelaskan kaitannya."));
+        "rujuk semua bukti dalam satu laporan dan jelaskan kaitannya."));
     skills.add(evaluation("Keputusan investigasi", cases, decisions,
         "pilih keputusan yang sesuai dengan kekuatan bukti."));
-    return new CampaignSummary(complete, passed, total, complete ? grade(total) : "",
+    return new CampaignSummary(complete, passed, total, complete ? grade(total, count) : "",
         complete && finish != null ? finish.completedAt() : null,
         complete && finish != null ? "CC-" + String.format(Locale.ROOT, "%06d", finish.runId()) : null,
         interviews.size(), done, items, List.copyOf(skills));

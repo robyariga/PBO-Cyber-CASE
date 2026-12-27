@@ -191,7 +191,9 @@ public class EvidenceServiceTest {
       }
     }
     CaseService cases = new CaseService(rows);
-    assertEquals(3, cases.list().size());
+    assertEquals(rows.size(), cases.list().size());
+    assertTrue(cases.list().stream().map(CaseFile::getId).toList()
+        .containsAll(List.of("case-1","case-2","case-3","arsip","halte")));
     for (CaseFile scenario : cases.list()) {
       for (Evidence item : scenario.getEvidences()) {
         assertFalse(item.getSummary().contains(";"));

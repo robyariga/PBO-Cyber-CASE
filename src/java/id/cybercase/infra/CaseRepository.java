@@ -61,6 +61,10 @@ public interface CaseRepository {
 
   void saveNotes(long runId, String notes);
 
+  id.cybercase.domain.CaseDesk desk(long runId, long userId);
+  Set<String> awards(long userId);
+  void saveDesk(long runId, long userId, id.cybercase.domain.CaseDesk desk);
+
   void closeRun(
       long runId, Verdict verdict, String reason, EvaluationResult result, Set<String> citations);
 

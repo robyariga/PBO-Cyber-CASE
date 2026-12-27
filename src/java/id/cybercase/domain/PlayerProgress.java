@@ -25,7 +25,7 @@ public final class PlayerProgress {
     return bestScores;
   }
 
-  public boolean isUnlocked(int order) {
-    return order == 1 || bestScores.getOrDefault("case-" + (order - 1), 0) >= 70;
+  public boolean isUnlocked(String previousId) {
+    return previousId == null || bestScores.getOrDefault(previousId, 0) >= EvaluationResult.PASS;
   }
 }

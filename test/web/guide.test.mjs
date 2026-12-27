@@ -22,7 +22,7 @@ test('One destination at a time, including when a case is investigated out of or
 });
 
 test('All simulated times are WIB, including each raw event and matching testimony',()=>{
-  const times=['02:14','10:44','09:31'];
+  const times=cases.map(c=>c.time.split(' ')[0].replace('.',':'));
   for(const [i,c] of cases.entries()){
     const time=times[i];
     assert.ok(c.description.includes(time.replace(':','.')+' WIB'));

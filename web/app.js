@@ -1,16 +1,25 @@
-import {World} from './world.js';
-import {GameSound} from './sound.js';
-import {victory,achievements,countScore} from './campaign.js';
-import {nextStep,stations,escape,explain,dialogueWords,wordDelay,glossary,tutorialPage,conclusionGuide,evaluationHtml} from './guide.js';
-const appUrl = new URL('./', import.meta.url);
-const visualTheme=document.createElement('link');
-visualTheme.rel='stylesheet';visualTheme.href=new URL('style25.css', appUrl).href;document.head.appendChild(visualTheme);
-const shiftLabel=document.querySelector('.scene-tag span');
-if(shiftLabel)shiftLabel.textContent=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short'}).format(new Date()).toUpperCase();
-document.querySelector('.scene-card').append(document.querySelector('.mobile-controls'));
+import {victory,achievements,countScore,badges} from './campaign.js?v=gerak5';
+import {phase,route,story,titleOf,translateLine,caseMeter,contextNote} from './path.js?v=gerak5';
+import {mixer} from './audio.js?v=gerak5';
+import {wall,attempt,relationship} from './desk.js?v=gerak5';
+import {rank,personnel,notifyAwards,conversation,folders,audioPanel} from './shift.js?v=gerak5';
+import {World,OBJECTS} from './world.js?v=gerak5';
+import {nextStep,stations,escape,explain,glossary,tutorialPage,conclusionGuide,evaluationHtml} from './guide.js?v=gerak5';
+import {icon,decorate} from './icons.js?v=gerak5';
+import {challenge,compareSources,localData,caseDraft,fileMetadata} from './casework.js?v=gerak5';
 const $=id=>document.getElementById(id);
-let state=null,register=false,modalOpen=false,dialogueOpen=false,toastTimer,saveTimer,lastSaved=0,lastFocus=null;
+const appUrl=new URL('./',import.meta.url);
+const session=(k,v)=>localData('sessionStorage',k,v);
+const settingsCache=new Map();
+function local(k,v){
+ if(v===undefined)return settingsCache.get(k)??localData('localStorage','cc-'+k);
+ settingsCache.set(k,v);
+ return localData('localStorage','cc-'+k,v);
+}
+let state=null,register=false,modalOpen=false,toastTimer,saveTimer,lastSaved=0,lastFocus=null;
+let currentView=0,walkingRequest=false,savePending=false;
 const names={raka:'Raka · Administrator sistem',sari:'Sari · Staf arsip',naya:'Naya · Analis jaringan'};
+const actor=id=>names[id].split(' · ')[0];
 const termDialog=$('termDialog');
 $('closeTerm').onclick=()=>termDialog.close();
 document.addEventListener('click',event=>{
@@ -18,9 +27,7 @@ document.addEventListener('click',event=>{
  if(!button)return;
  event.preventDefault();
  event.stopPropagation();
- revealDialogue();
  world.stop();
- sound.play('click');
  const term=button.dataset.term;
  $('termTitle').textContent=term;
  $('termMeaning').textContent=glossary[term];
@@ -28,81 +35,63 @@ document.addEventListener('click',event=>{
 },true);
 let reviewedRun=null;
 function guidance(){
- if(!state.active&&state.campaign.complete){
-   return {target:'history',text:'Seluruh investigasi selesai. Buka profil untuk melihat penghargaan atau jurnal untuk membaca laporan.'};
+ if(!state.active&&state.cases.every(c=>c.bestScore>=state.passScore)){
+  return {target:'history',text:'Buka Jurnal kasus untuk melihat riwayat dan laporan.'};
  }
  return nextStep(state.active,reviewedRun===state.active?.id);
 }
-const grades=['Kadet','Analis junior','Analis forensik','Investigator utama'];
-const mapCard=document.createElement('div');mapCard.className='map-card';
-const mapHeading=document.createElement('div');mapHeading.className='map-heading';
-const mapTitle=document.createElement('span');mapTitle.textContent='PETA KANTOR';
-const mapNorth=document.createElement('span');mapNorth.textContent='UTARA ↑';
-mapHeading.append(mapTitle,mapNorth);
-const miniMap=document.createElement('canvas');miniMap.width=220;miniMap.height=76;miniMap.className='mini-map';miniMap.setAttribute('aria-hidden','true');
-mapCard.append(mapHeading,miniMap);document.querySelector('.case-sidebar').prepend(mapCard);
-function drawMinimap(player){
- const c=miniMap.getContext('2d'),sx=190/1152,sy=60/704;
- c.fillStyle='#20314d';c.fillRect(0,0,220,76);
- c.fillStyle='#647c9b';c.fillRect(12,8,196,60);
- c.fillStyle='#263c5b';c.fillRect(16,12,188,52);
- c.fillStyle='#435a78';for(const [x,y,w,h] of [[70,295,310,140],[85,475,320,160],[590,292,250,165],[455,170,230,145],[810,480,220,160]])c.fillRect(16+x*sx,8+y*sy,w*sx,h*sy);
- for(const [x,y] of [[830,280],[408,390],[430,570],[860,390],[570,335]]){c.fillStyle='#eacb87';c.fillRect(16+x*sx-1,8+y*sy-1,3,3)}
- if(player){c.fillStyle='#7bfcf3';c.beginPath();c.arc(16+player.x*sx,8+player.y*sy,3,0,Math.PI*2);c.fill()}
+const mix=mixer(local);
+function showAudio(){
+ const control=$('quickSound'),on=mix.enabled(),playing=!!mix.playing();
+ const mode=!on?'off':playing?'on':'ready';
+ if(control.dataset.mode===mode)return;
+ control.dataset.mode=mode;
+ control.setAttribute('aria-pressed',String(on&&playing));
+ control.title=on&&playing?'Matikan suara':'Aktifkan suara';
+ control.setAttribute('aria-label',control.title);
+ control.innerHTML=icon(on&&playing?'sound':'mute',20)+(playing?'':'<span>Suara</span>');
 }
-const soundDialog=$('soundDialog');
-const sound=new GameSound(()=>{
-  const message='Suara tidak tersedia di browser ini. Kamu tetap bisa melanjutkan investigasi.';
-  renderSound(message);
-  if(!soundDialog.open)toast(message);
-});
-function renderSound(message){
-  const settings=sound.settings;
-  const label=settings.enabled?'Matikan suara':'Aktifkan suara';
-  $('soundBtn').disabled=$('volumeBtn').disabled=!state;
-  $('soundBtn').textContent=settings.enabled?'♫ ON':'♫ OFF';
-  $('soundBtn').setAttribute('aria-label',label);
-  $('soundSwitch').textContent=label;
-  for(const id of ['soundBtn','soundSwitch'])$(id).setAttribute('aria-pressed',String(settings.enabled));
-  for(const input of soundDialog.querySelectorAll('[data-volume]')){
-    const channel=input.dataset.volume;
-    input.value=settings[channel];
-    input.setAttribute('aria-valuetext',input.value+'%');
-    $(channel+'Value').textContent=input.value+'%';
-  }
-  $('previewSound').disabled=!settings.enabled||!settings.effects;
-  $('soundStatus').textContent=message||'Pengaturan otomatis tersimpan untuk akunmu di browser ini.';
+for(const event of ['pointerdown','keydown','click'])window.addEventListener(event,e=>{
+ if(e.target.closest?.('#quickSound'))return;
+ mix.start();showAudio();
+},{capture:true});
+$('quickSound').onclick=()=>{
+ if(!mix.enabled()||mix.playing())mix.toggle();else mix.start();
+ if(mix.enabled()){
+  if(!mix.levels.music)mix.set('music',54);
+  if(!mix.levels.effect)mix.set('effect',72);
+  if(!mix.levels.dialog)mix.set('dialog',78);
+  mix.cue('saved');
+ }
+ settings();
+};
+document.addEventListener('visibilitychange',showAudio);
+
+const expanded=()=>!document.querySelector('.case-sidebar').hidden;
+function drawers(hide=true){
+ document.querySelector('.case-sidebar').hidden=hide;
+ $('tasks').setAttribute('aria-expanded',String(!hide));
+ $('options').hidden=true;$('more').setAttribute('aria-expanded','false');
+ world.stop();
 }
-function changeSound(name,value){
-  const saved=sound.change(name,value);
-  if(name==='enabled'&&value&&!sound.settings.enabled)return;
-  renderSound(saved?null:'Penyimpanan browser tidak tersedia. Pengaturan hanya berlaku selama sesi ini.');
+function linkBoard(){
+ const a=state.active;
+ if(!a)return missions();
+ modal('Papan hubungan',a.title,'<div id="wall"></div><div class="modal-actions"><button class="button secondary" data-tab="compare">Bandingkan sumber</button><button class="button primary" data-travel="report">Meja keputusan</button></div>',true);
+ wall({a,save:async data=>{const s=await api('board',data);setState(s);return s.active;},cue:mix.cue,toast});
 }
-function leaveOffice(){
-  soundDialog.close();
-  termDialog.close();
-  state=null;
-  sound.logout();
-  renderSound();
-  world.enabled=false;
-  closeModal();
-  closeDialogue();
-  $('authScreen').hidden=false;
-  $('authForm').elements.username.focus();
-}
-function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4400);}
 async function api(path,data){
  let response;
  try{
   response=await fetch(new URL('api/'+path,appUrl),{
-   method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json'},
+   keepalive:path==='position',method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json'},
    body:data===undefined?undefined:JSON.stringify(data)
   });
  }catch{throw Error('Tidak dapat terhubung ke CyberCase. Periksa koneksi dan pastikan server aktif.');}
  let value;
  try{value=await response.json();}catch{throw Error('Respons server tidak dapat dibaca. Muat ulang halaman.');}
  if(!response.ok){
-  if(response.status===401&&state)leaveOffice();
+  if(response.status===401&&state)resetSession();
   if(response.status>=500)$('saveStatus').textContent='Server bermasalah. Coba lagi.';
   const error=new Error(value.error||'Permintaan gagal. Coba lagi.');
   error.status=response.status;
@@ -110,166 +99,262 @@ async function api(path,data){
  }
  return value;
 }
-async function action(button,fn){if(button?.disabled)return;if(button)button.disabled=true;try{await fn();}catch(e){toast(e.message);}finally{if(button?.isConnected)button.disabled=false;}}
+async function action(button,fn){if(button?.disabled)return;if(button)button.disabled=true;try{await fn();beep();}catch(e){toast(e.message);}finally{if(button?.isConnected)button.disabled=false;}}
+decorate();
+const clock=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function updateClock(){$('clock').textContent='Jakarta · '+clock.format(new Date()).replace('.',':')+' WIB';}
+updateClock();setInterval(updateClock,30000);
+const pinLocations={
+ board:[72,15.5,'Papan misi'],logs:[17,38,'Log'],files:[18,63,'Berkas'],
+ network:[63,38,'Jaringan'],report:[49,20,'Keputusan'],raka:[29.5,23,'Raka'],
+ sari:[46.4,51,'Sari'],naya:[84.3,39,'Naya']
+};
+$('markers').innerHTML=OBJECTS.map(o=>{
+ const [left,top,title]=pinLocations[o.id];
+ const name=o.kind==='npc'?'npc':o.id;
+ return `<button class="map-pin ${o.kind}" data-go="${o.id}" style="left:${left}%;top:${top}%" aria-label="Menuju ${escape(o.name)}">${icon(name,18)}<span>${title}</span></button>`;
+}).join('');
+function questPins(target){
+ for(const pin of $('markers').children)pin.classList.toggle('destination',pin.dataset.go===target);
+}
+function drawPlayerPin(p) {
+ const pin=$('playerPin');
+ pin.style.left=(p.x*100/1152)+'%';pin.style.top=((p.y-101)*100/704)+'%';
+}
+function goTo(target) {
+ if(!state||walkingRequest)return;
+ if(modalOpen)closeModal();
+ drawers();
+ if(target==='recap')return finale('recap');
+ if(target==='board')return missions();
+ if(target==='journal'||target==='history')return journal(target==='history'?'history':state.active?.evidences.every(e=>e.analyzed)?'compare':'findings');
+ const object=OBJECTS.find(o=>o.id===target);
+ if(!object)return;
+ $('world').focus({preventScroll:true});
+ if(matchMedia('(max-width: 980px)').matches)$('world').scrollIntoView({block:'nearest'});
+ world.go(object.x,object.y,object);
+}
+$('markers').onclick=e=>{
+ const id=e.target.closest('[data-go]')?.dataset.go;
+ if(!id||modalOpen)return;drawers();
+ const o=OBJECTS.find(o=>o.id===id);world.go(o.x,o.y,o);
+};
+$('questPanel').onclick=e=>{
+ const b=e.target.closest('button');
+ if(b?.dataset.go)goTo(b.dataset.go);
+ if(b?.hasAttribute('data-review'))journal();
+};
+function beep(freq){if(freq===660)mix.cue('stamp');else if(freq)mix.cue('tap');}
+function toast(text){
+ $('toast').textContent=text;$('toast').hidden=false;
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3400);
+}
+function resetSession(){
+ clearTimeout(saveTimer);lastSaved=0;
+ termDialog.close();state=null;mix.logout();world.enabled=false;world.stop();
+ closeModal();$('gameShell').hidden=true;$('authScreen').hidden=false;
+ $('modalContent').replaceChildren();$('questPanel').replaceChildren();
+ $('authForm').elements.password.value='';authMode(false);
+ $('authForm').elements.username.focus();
+}
 const world=new World($('world'),{
- interact:o=>action(null,()=>interact(o)),
- blocked:()=>soundDialog.open||termDialog.open||modalOpen||dialogueOpen||!$('authScreen').hidden,
- hint:o=>{const h=$('interactHint');h.hidden=!o||modalOpen||dialogueOpen;if(o)h.querySelector('span').textContent=o.name;},
- move:p=>{
-   if(p.moving)sound.walk(p.step);
-   drawMinimap(p);
-   const x=Math.round(p.x),y=Math.round(p.y);
-   $('coords').textContent=x+' : '+y;
-   lastSaved=Date.now();
-   $('saveStatus').textContent='Menyimpan posisi…';
-   clearTimeout(saveTimer);
-   saveTimer=setTimeout(savePosition,900);
+ interact:async o=>{
+  if(walkingRequest)return;
+  walkingRequest=true;
+  try{await action(null,()=>interact(o));}finally{walkingRequest=false;}
  },
- room:name=>$('roomName').textContent=name,toast
+ blocked:()=>termDialog.open||modalOpen||expanded()||!$('options').hidden||!$('authScreen').hidden||walkingRequest,
+ hint:o=>{
+  const h=$('interactHint');
+  h.hidden=!o||modalOpen;
+  if(o&&h.dataset.target!==o.id){h.dataset.target=o.id;h.querySelector('span').textContent=o.name.split(' · ')[0];}
+ },
+ move:p=>{
+  if(p.moving)mix.walk(p.step);drawPlayerPin(p);lastSaved=Date.now();$('saveStatus').textContent='Menyimpan…';
+  clearTimeout(saveTimer);saveTimer=setTimeout(savePosition,650);
+ },
+ room:()=>{},toast
 });
-drawMinimap(world.player);
-async function savePosition(){if(!state)return;try{await api('position',{x:world.player.x,y:world.player.y});$('saveStatus').textContent='Progres tersimpan otomatis';lastSaved=0;}catch(e){$('saveStatus').textContent='Posisi belum tersimpan · koneksi terputus';}}
+$('interactHint').onclick=()=>world.interact();
+async function savePosition(){
+ if(!state||savePending)return;
+ const savedAt=lastSaved,playerId=state.user.id;
+ savePending=true;
+ try{
+  await api('position',{x:world.player.x,y:world.player.y});
+  if(savedAt===lastSaved&&state?.user.id===playerId){$('saveStatus').textContent='Tersimpan';lastSaved=0;}
+ }catch{$('saveStatus').textContent='Belum tersimpan';}
+ finally{savePending=false;}
+}
 setInterval(()=>{if(state&&lastSaved&&Date.now()-lastSaved>5000)savePosition();},5000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&lastSaved&&state)savePosition();});
 function setState(s,initial=false){
  if(initial||s.active?.id!==state?.active?.id)reviewedRun=null;
+ if(state?.user.id!==s.user.id){mix.login(s.user.id);settings();}
+ world.completed=s.campaign.complete;
+ if(state?.user.id===s.user.id){
+  const before=badges(state);
+  const fresh=badges(s).filter((badge,i)=>badge[3]&&!before[i][3]);
+  if(fresh.length)toast('Lencana • '+fresh.map(b=>b[1]).join(' / '));
+ }
+ notifyAwards(s,state,mix,toast);
  state=s;
- if(initial){
-   sound.login(s.user.id);
-   renderSound();
- }
- if(s.active&&reviewedRun===null){
-  try{if(sessionStorage.getItem(reviewKey())==='yes')reviewedRun=s.active.id;}catch{}
- }
- world.enabled=true;$('authScreen').hidden=true;$('playerName').textContent=s.user.displayName;const lv=s.progress.level;$('playerRank').textContent='LV. '+String(lv).padStart(2,'0')+' · '+(grades[Math.min(lv-1,3)]);$('levelLabel').textContent='LV. '+String(lv).padStart(2,'0');$('xpLabel').textContent=s.progress.xp%500+' / 500 XP · '+s.progress.xp+' total';$('xpFill').style.width=(s.progress.xp%500)/5+'%';$('journalCount').textContent=s.active?.analyzedCount??s.history.length;if(initial){world.setPosition(s.position.x,s.position.y);drawMinimap(world.player);$('coords').textContent=Math.round(world.player.x)+' : '+Math.round(world.player.y);}renderQuest();}
+ document.body.dataset.case=String(s.cases.find(c=>c.id===s.active?.caseId)?.order||1);
+ $('boardBtn').disabled=!s.active;
+ if(s.active&&session(reviewKey())==='yes')reviewedRun=s.active.id;
+ world.enabled=true;$('authScreen').hidden=true;$('gameShell').hidden=false;
+ $('playerName').textContent=s.user.displayName;
+ const lv=s.progress.level;
+ $('playerRank').textContent=`Lv. ${lv} · ${rank(lv)}`;
+ $('levelLabel').textContent='Level '+lv;
+ $('xpLabel').textContent=s.progress.xp>=s.maxXp?`${s.progress.xp} XP · Maksimal`:`${s.progress.xp%500} / 500 XP`;
+ $('xpFill').style.width=(s.progress.xp>=s.maxXp?100:s.progress.xp%500/5)+'%';
+ const count=s.active?.analyzedCount??s.history.length;
+ $('journalCount').hidden=!count;$('journalCount').textContent=count;
+ if(initial){world.setPosition(s.position.x,s.position.y);drawPlayerPin(world.player);$('saveStatus').textContent='Tersimpan';}
+ renderQuest();
+}
 function reviewKey(){return `reviewed-${state.user.id}-${state.active.id}`;}
+function caseArt(c,label){
+ return `<div class="case-art art-${c.order}"><span>${icon('files',17)} Kasus ${String(c.order).padStart(2,'0')}</span>${label?`<b>${label}</b>`:''}</div>`;
+}
+function progressBar(a,reviewed,closed=false){
+ const {done,total,percent}=caseMeter(a,reviewed,closed);
+ return `<span class="caseMeter" title="Wawancara, bukti, perbandingan dan laporan"><progress aria-label="Progres kasus" value="${done}" max="${total}"></progress><b>${percent}%</b></span>`;
+}
 function renderQuest(){
- $('toast').hidden=true;
- const a=state.active,panel=$('questPanel');
- const step=guidance();
- world.quest=step.target;
- world.completed=state.campaign.complete;
- $('mobileStep').innerHTML=explain(step.text);
- $('journalBtn').classList.toggle('next-action',['journal','history'].includes(step.target));
- if(!a){
-  const next=state.cases.find(c=>c.unlocked&&c.bestScore<70);
-  panel.innerHTML=next?`
-   <p class="case-code">KASUS ${next.order} · TERSEDIA</p><h2>${escape(next.title)}</h2>
-   <p class="case-description">${explain(next.description)}</p>
-   <div class="quest-line">${step.text}</div>`:`
-    <p class="case-code">${state.campaign.passed}/${state.cases.length} KASUS SELESAI</p><h2>Seluruh investigasi tuntas</h2>
-    <p class="case-description">Kamu bisa mengulang kasus di Papan misi atau berlatih di terminal. Skor terbaikmu tetap tersimpan.</p>
-    <button class="button primary full" id="showAwards">Lihat penghargaan</button>
-    `;
-   if($('showAwards'))$('showAwards').onclick=()=>finale('recap');
+ const a=state.active,panel=$('questPanel'),step=guidance();
+ $('clock').title='Jam Jakarta saat ini';
+ $('order').innerHTML='<small>'+phase(a,step)+'</small><strong>'+escape(route(a,step))+' →</strong>'+(a?progressBar(a,reviewedRun===a.id):'');
+ world.quest=step.target;questPins(step.target);
+ const done=state.cases.filter(c=>c.bestScore>=state.passScore).length;
+ const c=a?state.cases.find(c=>c.id===a.caseId):state.cases.find(c=>c.unlocked&&c.bestScore<state.passScore);
+ $('journalBtn').classList.toggle('next-action',step.target==='journal');
+ if(!c){
+  panel.innerHTML=`<div class="case-art end-art"></div><div class="case-body"><p class="eyebrow">Semua kasus tuntas</p><h2>Investigasi selesai</h2><p>${done} kasus terpecahkan. Lihat laporan atau ulangi misi untuk meningkatkan skor.</p><button class="button primary full" data-go="recap">Penghargaan dan sertifikat</button><button class="button primary full" data-go="history">Buka riwayat ${icon('journal')}</button><button class="button secondary full" data-go="board">Ulangi kasus</button></div>`;
   return;
  }
- const c=state.cases.find(c=>c.id===a.caseId);
- panel.innerHTML=`<p class="case-code">${escape(c.subtitle)}</p><h2>${escape(a.title)}</h2>
-   <p class="case-description">${explain(c.description)}</p>
-   <div class="quest-line" role="status"><strong>LANGKAH SEKARANG</strong>${explain(step.text)}</div>
-   <div class="objective-label">BUKTI DIANALISIS: ${a.analyzedCount} / ${a.evidences.length}</div>
-   ${objective(a.interviewed,'Wawancara dengan '+names[a.npc].split(' · ')[0])}
-   ${a.evidences.map(e=>objective(e.analyzed,e.title)).join('')}`;
+ const head=`${caseArt(c, a?'Aktif':'')}<div class="case-body"><p class="eyebrow">${escape(c.subtitle.split(' / ')[1])}</p><h2>${escape(c.title)}</h2>`;
+ if(!a){
+  panel.innerHTML=`${head}<p class="case-description">${explain(story(c).hook)}</p>
+   <div class="campaign"><div><strong>Progres kasus</strong><span>${done} / ${state.cases.length}</span></div>
+    ${state.cases.map(m=>`<button data-go="board" class="chapter ${m.id===c.id?'now':''} ${m.unlocked?'':'locked'}">${icon(m.bestScore>=state.passScore?'check':m.unlocked?'target':'lock',20)}<span>${escape(m.title)}</span>${m.bestScore?`<b>${m.bestScore}</b>`:''}</button>`).join('')}
+   </div>
+   <button class="button primary full" data-go="board">${icon('board')} Buka papan misi ${icon('right')}</button></div>`;
+  return;
+ }
+ const target={journal:'Tinjau temuan',report:'Susun kesimpulan',...stations}[step.target]||`Temui ${actor(a.npc)}`;
+ const meter=caseMeter(a,reviewedRun===a.id);
+ const row=(isDone,id,title,glyph,locked=false)=>`<button ${locked?'disabled':''} class="chapter ${isDone?'complete':step.target===id?'now':''}" data-go="${id}">${icon(isDone?'check':glyph,20)}<span>${escape(title)}</span>${icon('next',16)}</button>`;
+ panel.innerHTML=`${head}
+  <p class="brief">${explain(story(a).hook)}</p>
+  <small class="deviceInfo">${escape(contextNote(a.caseId))}</small>
+  ${progressBar(a,reviewedRun===a.id)}
+  <div class="campaign"><div><strong>Daftar tugas</strong><span>${meter.done} / ${meter.total}</span></div>
+  ${row(a.interviewed,a.npc,'Wawancara '+actor(a.npc),'npc')}
+  ${a.evidences.map(e=>row(e.analyzed,e.station,titleOf(e),e.station)).join('')}
+  ${row(reviewedRun===a.id,'journal','Bandingkan bukti','journal',a.analyzedCount<a.evidences.length)}
+  ${row(false,'report','Kirim laporan','report',a.analyzedCount<2)}</div>
+  <button class="button primary full" data-go="${step.target}">${icon(['report','journal'].includes(step.target)?step.target:'route')}${target}${icon('right')}</button>
+  </div>`;
 }
-function objective(done,text){return '<div class="objective '+(done?'done':'')+'"><i>'+(done?'✓':'')+'</i><span>'+escape(text)+'</span></div>';}
 function modal(title,eyebrow,html,wide=false){
- closeDialogue();
+ $('modal').onkeydown=null;
+ if(!modalOpen)mix.cue('open');
+ drawers();mix.compare(false);mix.stopVoice();$('modal').classList.remove('speaking','notebook');
+ currentView++;
  $('toast').hidden=true;
  if(!modalOpen)lastFocus=document.activeElement;
  modalOpen=true;
+ $('gameShell').inert=true;
  $('interactHint').hidden=true;
- $('modalTitle').innerHTML=explain(title);
+ $('modalTitle').textContent=title;
  $('modalEyebrow').textContent=eyebrow;
  $('modalContent').innerHTML=html;
  $('modal').classList.toggle('wide',wide);
  $('modalBackdrop').hidden=false;
- $('modal').scrollTop=0;
- $('closeModal').focus();
+ $('modal').scrollTop=0;$('modalContent').scrollTop=0;
+ $('closeModal').focus({preventScroll:true});
 }
 function closeModal(){
- modalOpen=false;
- $('modalBackdrop').hidden=true;
- $('toast').hidden=true;
- if(lastFocus?.isConnected)lastFocus.focus();else $('world').focus();
+ $('modal').onkeydown=null;
+ mix.compare(false);mix.stopVoice();currentView++;modalOpen=false;
+ $('gameShell').inert=false;
+ $('modalBackdrop').hidden=true;$('toast').hidden=true;
+ (lastFocus?.isConnected&&lastFocus.getClientRects().length?lastFocus:$('world')).focus({preventScroll:true});
 }
-let typingTimer=null;
-function closeDialogue(){
- clearTimeout(typingTimer);
- typingTimer=null;
- dialogueOpen=false;
- $('dialogue').hidden=true;
- world.stop();
+function toggleSetting(id,on,title,glyph){
+ const b=$(id);b.title=title;b.setAttribute('aria-label',title);b.setAttribute('aria-pressed',String(on));b.innerHTML=icon(glyph);
 }
-function revealDialogue(){
- if(!dialogueOpen)return;
- clearTimeout(typingTimer);
- typingTimer=null;
- const bubble=$('dialogue');
- bubble.querySelectorAll('.waiting').forEach(word=>word.classList.remove('waiting'));
- const button=$('dialogueSkip');
- if(button){
-   button.id='dialogueClose';
-   button.textContent='Mengerti · lanjutkan →';
- }
+function settings(){
+ showAudio();
+ const large=local('large')==='yes',labels=local('labels')!=='off',fast=local('fast')==='yes';
+ document.documentElement.classList.toggle('large',large);
+ $('markers').classList.toggle('quiet',!labels);
+ toggleSetting('labelBtn',labels,labels?'Sembunyikan label objek':'Tampilkan label objek',labels?'eye':'hide');
+ toggleSetting('soundBtn',mix.enabled(),'Pengaturan audio',mix.enabled()?'sound':'mute');
+ toggleSetting('fontBtn',large,large?'Ukuran teks biasa':'Perbesar teks','text');
+ world.speed=fast?2:1;
+ $('speedBtn').setAttribute('aria-pressed',String(fast));$('speedBtn').querySelector('span').textContent=fast?'Jalan cepat':'Jalan biasa';
 }
-function advanceDialogue(){
- if(typingTimer!==null)return revealDialogue();
- closeDialogue();
- $('world').focus();
+$('soundBtn').onclick=()=>audioPanel(mix,modal,settings);
+$('more').onclick=()=>{const open=$('options').hidden;drawers();$('options').hidden=!open;$('more').setAttribute('aria-expanded',String(open));};
+$('tasks').onclick=()=>drawers(expanded());
+$('boardBtn').onclick=linkBoard;
+$('fold').onclick=()=>{
+ const show=$('order').hidden;$('order').hidden=!show;$('fold').textContent=show?'−':'Tujuan +';
+ $('fold').setAttribute('aria-expanded',String(show));$('fold').setAttribute('aria-label',show?'Lipat tujuan':'Tampilkan tujuan');
+};
+$('order').onclick=()=>goTo(guidance().target);
+$('fontBtn').onclick=()=>{local('large',local('large')==='yes'?'no':'yes');settings();};
+$('speedBtn').onclick=()=>{local('fast',local('fast')==='yes'?'no':'yes');settings();};
+$('labelBtn').onclick=()=>{local('labels',local('labels')==='off'?'on':'off');settings();};
+function fullscreenLabel(){
+ const full=!!document.fullscreenElement||document.body.classList.contains('windowed');
+ toggleSetting('fullBtn',full,full?'Keluar dari layar penuh':'Main layar penuh',full?'shrink':'expand');
 }
-// Tangani E sebelum kontrol dunia agar satu tekanan tidak membuka dan menutup dialog sekaligus.
-window.addEventListener('keydown',event=>{
- if(!dialogueOpen||termDialog.open||soundDialog.open||event.key.toLowerCase()!=='e')return;
- event.preventDefault();
- event.stopPropagation();
- if(!event.repeat)advanceDialogue();
-},true);
+$('fullBtn').onclick=async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else if(document.body.classList.contains('windowed'))document.body.classList.remove('windowed');
+  else await document.documentElement.requestFullscreen();
+ }catch{document.body.classList.add('windowed');toast('Layar penuh ditolak. Kantor memenuhi jendela.');}
+ fullscreenLabel();
+};
+document.addEventListener('fullscreenchange',fullscreenLabel);
+settings();
+function setPasswordVisible(show){
+ $('pass').type=show?'text':'password';
+ toggleSetting('revealPass',show,show?'Sembunyikan kata sandi':'Tampilkan kata sandi',show?'hide':'eye');
+}
+$('revealPass').onclick=()=>setPasswordVisible($('pass').type==='password');
+function authMode(create){
+ register=create;setPasswordVisible(false);
+ $('displayLabel').hidden=!register;$('authForm').elements.displayName.required=register;
+ $('authTitle').textContent=create?'Daftar investigator':'Masuk ke kantor';
+ $('authSubtitle').textContent=create?'Gunakan 3–24 huruf, angka, atau garis bawah untuk nama pengguna.':'Lanjutkan investigasimu dari jejak terakhir.';
+ $('authSubmit').innerHTML=(create?'Daftar dan masuk':'Masuk')+icon('right');
+ $('authSwitchText').textContent=register?'Sudah punya akun?':'Belum punya akun?';
+ $('authToggle').textContent=register?'Masuk':'Daftar investigator';
+ $('pass').autocomplete=register?'new-password':'current-password';
+ $('authError').textContent='';
+}
 $('closeModal').onclick=closeModal;
 $('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal();});
-window.addEventListener('keydown',e=>{if(termDialog.open||soundDialog.open)return;if(e.key==='Escape'){if(dialogueOpen)closeDialogue();else if(modalOpen)closeModal();}if(e.key.toLowerCase()==='j'&&state&&!modalOpen&&!dialogueOpen&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();journal();}if(modalOpen&&e.key==='Tab'){const items=[...$('modal').querySelectorAll('button:not(:disabled),input,textarea,select,a[href]')].filter(e=>e.offsetParent!==null),first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
-$('officeBtn').onclick=()=>{closeModal();closeDialogue();$('world').focus();};
+window.addEventListener('keydown',e=>{if(termDialog.open||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key.toLowerCase()==='m'&&state&&!modalOpen){e.preventDefault();missions();return;}if(e.key==='Escape'){world.stop();if(modalOpen)closeModal();else if(expanded()||!$('options').hidden)drawers();else{document.body.classList.remove('windowed');fullscreenLabel();}}if(e.key.toLowerCase()==='j'&&state&&!modalOpen&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();journal();}if(modalOpen&&e.key==='Tab'){const items=[...$('modal').querySelectorAll('button:not(:disabled),input,textarea,select,a[href]')].filter(e=>e.offsetParent!==null),first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+window.addEventListener('keydown',e=>{
+ if(!state||modalOpen||termDialog.open||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+ if(e.key.toLowerCase()==='b'&&state.active)linkBoard();
+ if(e.key.toLowerCase()==='t')drawers(expanded());
+});
 $('missionBtn').onclick=()=>state&&missions();
 $('journalBtn').onclick=()=>state&&journal();
 $('helpBtn').onclick=()=>state&&help();
 $('profileBtn').onclick=()=>state&&profile();
-$('mobileInteract').onclick=()=>dialogueOpen?advanceDialogue():world.interact();
-$('soundBtn').onclick=$('soundSwitch').onclick=()=>{
-  changeSound('enabled',!sound.settings.enabled);
-  sound.play('saved');
-};
-$('volumeBtn').onclick=()=>{
-  revealDialogue();
-  world.stop();
-  $('interactHint').hidden=true;
-  soundDialog.showModal();
-};
-$('closeSound').onclick=()=>soundDialog.close();
-$('previewSound').onclick=()=>sound.play('terminal');
-soundDialog.oninput=({target})=>{
-  if(target.dataset.volume)changeSound(target.dataset.volume,target.valueAsNumber);
-};
-// Browser bisa menunggu interaksi pertama setelah sesi pemain dipulihkan.
-for(const event of ['pointerdown','click','keydown']){
-  document.addEventListener(event,()=>sound.wake(),true);
-}
-document.addEventListener('visibilitychange',()=>sound.setHidden(document.hidden));
-window.addEventListener('pagehide',()=>sound.setHidden(true));
-window.addEventListener('pageshow',()=>sound.setHidden(document.hidden));
-function authMode(create){
- register=create;
- $('displayLabel').hidden=!register;
- $('authForm').elements.displayName.required=register;
- $('authTitle').textContent=register?'Buat akun investigator':'Selamat datang kembali';
- $('authSubtitle').textContent=register?'Nama pengguna terdiri dari 3–24 karakter. Gunakan huruf, angka, atau garis bawah (_).':'Masuk untuk melanjutkan investigasimu.';
- $('authSubmit').textContent=register?'Daftar dan masuk →':'Masuk ke kantor →';
- $('authSwitchText').textContent=register?'Sudah punya akun?':'Belum punya akun?';
- $('authToggle').textContent=register?'Masuk':'Daftar investigator';
- $('authForm').elements.password.autocomplete=register?'new-password':'current-password';
- $('authError').textContent='';
-}
+$('mobileInteract').onclick=()=>world.interact();
 $('authToggle').onclick=()=>authMode(!register);
 $('authForm').onsubmit=async e=>{
- e.preventDefault();
+ e.preventDefault();if($('authSubmit').disabled)return;
  const f=e.target,b=$('authSubmit'),isNew=register;
  b.disabled=true;
  $('authToggle').disabled=true;
@@ -282,80 +367,23 @@ $('authForm').onsubmit=async e=>{
   f.elements.password.value='';
   $('world').focus();
   // Registrasi langsung membuka sesi pertama akun, termasuk saat penyimpanan browser diblokir.
-  if(isNew){
+  setPasswordVisible(false);if(isNew){
    authMode(false);
    tutorial();
   }else toast('Selamat datang kembali, '+state.user.displayName+'.');
  }catch(e){$('authError').textContent=e.message;}
  finally{b.disabled=false;$('authToggle').disabled=false;}
 };
-function missions(){
- if(!state)return;
- sound.play('click');
- const cards=state.cases.map(c=>{
-  const current=state.active?.caseId===c.id;
-  const disabled=!c.unlocked||state.active&&!current;
-  const status=!c.unlocked?'SYARAT: LULUS KASUS '+(c.order-1)
-    :current?'SEDANG DISELIDIKI':c.bestScore?'SKOR TERBAIK: '+c.bestScore+'/100':'TERSEDIA';
-  const label=!c.unlocked?'Terkunci':current?'Lanjutkan kasus':c.bestScore?'Ulangi kasus':'Terima kasus';
-  return `<article class="mission-card ${c.unlocked?'':'locked'}">
-    <div class="mission-number">${String(c.order).padStart(2,'0')}${c.bestScore>=70?'<span class="cleared">✓ Lulus</span>':''}</div>
-    <small>${escape(c.subtitle.split(' / ')[1])}</small><h3>${escape(c.title)}</h3>
-    <p>${explain(c.description)}</p><small>${status}</small>
-    <button class="button ${disabled?'secondary':'primary'} full" data-start="${escape(c.id)}" ${disabled?'disabled':''}>${label}${disabled?'':' →'}</button>
-  </article>`;
- }).join('');
- const guide=state.active?`Selesaikan “${escape(state.active.title)}” sebelum memilih kasus lain. Progresmu tetap tersimpan jika kamu menutup halaman.`
-   :state.campaign.complete?'Kamu bisa mengulang kasus kapan saja. Skor terbaikmu tetap tersimpan.'
-   :'Raih minimal 70 dari 100 poin untuk membuka kasus berikutnya. Kamu bisa mengulang kasus untuk memperbaiki skor.';
- modal('Papan misi',`${state.campaign.passed}/${state.cases.length} KASUS SELESAI`,`<div class="info-strip">${guide}</div><div class="mission-grid">${cards}</div>
-   ${state.campaign.complete?'<div class="modal-actions"><button class="button primary" data-finale="recap">Lihat penghargaan</button></div>':''}`,true);
-}
+$('howTo').onclick=()=>state&&help();
+function missions(){if(state)folders(state,modal,caseArt);}
 async function interact(o){
  if(!state)return;
  if(o.id==='board')return missions();
- if(o.kind==='npc'){
-  if(!state.active&&state.campaign.complete)return toast(guidance().text);
-  if(o.id!==state.active?.npc)return showDialogue(o.id,guidance().text);
-  const result=await api('interview',{npc:o.id});
-  setState(result.state);
-  return showDialogue(o.id,result.dialog);
- }
+ if(o.kind==='npc')return conversation({id:o.id,get:()=>state,modal,close:closeModal,api,update:setState,mix,pref:local,toast,goTo,guidance});
  if(o.kind==='station')return station(o.id);
- if(!state.active&&state.campaign.complete&&o.kind==='report')return finale('recap');
- if(!state.active)return toast(guidance().text);
+ if(!state.active&&o.kind==='report'&&state.campaign.complete)return finale('recap');
+ if(!state.active)return missions();
  if(o.kind==='report')verdict();
-}
-function showDialogue(id,text){
- clearTimeout(typingTimer);
- world.stop();
- dialogueOpen=true;
- $('interactHint').hidden=true;
- const bubble=$('dialogue');
- bubble.dataset.speaker=id;
- bubble.innerHTML=`
-   <div class="dialogue-face" aria-hidden="true"></div>
-   <div class="dialogue-name">${escape(names[id])}</div>
-   <p>${dialogueWords(text)}</p>
-   <span id="dialogueDescription" hidden>${escape(names[id])}. ${escape(text)}</span>
-   <button class="button primary" id="dialogueSkip" aria-describedby="dialogueDescription">Tampilkan semua</button>`;
- const button=$('dialogueSkip');
- button.onclick=advanceDialogue;
- bubble.querySelector('p').onclick=revealDialogue;
- bubble.hidden=false;
- bubble.scrollTop=0;
- const words=bubble.querySelectorAll('.waiting');
- let next=0;
- function typeWord(){
-   const word=words[next++];
-   word.classList.remove('waiting');
-   sound.play('dialogue');
-   if(next===words.length)return revealDialogue();
-   typingTimer=setTimeout(typeWord,wordDelay(word.textContent));
- }
- if(!words.length||matchMedia('(prefers-reduced-motion: reduce)').matches)revealDialogue();
- else typeWord();
- button.focus({preventScroll:true});
 }
 function loginLab(){
   modal('Simulasi login','TERMINAL LOG / LATIHAN',`
@@ -387,7 +415,6 @@ function loginLab(){
     controls.forEach(control=>control.disabled=true);
     output.hidden=false;
     output.textContent='Menganalisis log...';
-    sound.play('scan');
     try{
       const result=await api('simulate-login',data);
       output.dataset.level=result.severity;
@@ -402,32 +429,26 @@ function loginLab(){
   };
 }
 function evidenceList(items,practice=false){
-  return `<div class="evidence-list">${items.map(e=>`
-    <button class="evidence-item" ${practice?'data-practice-inspect':'data-inspect'}="${escape(e.id)}">
-      <span class="evidence-icon">▧</span>
-      <span><strong>${escape(e.title)}</strong>${practice?'':`<small>${escape(e.id)}</small>`}</span>
-      <span>${e.analyzed?'✓ Dianalisis':'Periksa →'}</span>
-    </button>`).join('')}</div>`;
+ return `<div class="evidence-list">${items.map(e=>`
+  <button class="evidence-item" ${practice?'data-practice-inspect':'data-inspect'}="${escape(e.id)}">
+    <span class="evidence-icon">${icon(e.station,26)}</span>
+    <span><strong>${escape(practice?e.title:titleOf(e))}</strong>${!practice&&titleOf(e)!==e.title?`<small>${escape(e.title)}</small>`:''}</span>
+    <span>${e.analyzed?'Tercatat':'Periksa'} ${icon(e.analyzed?'check':'next',20)}</span>
+  </button>`).join('')}</div>`;
 }
-
 async function station(id){
-  sound.play(id==='files'?'journal':'terminal');
+  mix.cue(id==='files'?'map':'terminal');
   const campaign=state.active?.evidences.filter(e=>e.station===id)||[];
-  const guide={
-    logs:'Telusuri urutan kejadian berdasarkan waktu di log.',
-    network:'Cocokkan aktivitas jaringan dengan izin akses yang tersedia.',
-    files:'Bandingkan isi berkas dengan salinan acuan atau hash yang tersedia.'
-  };
   modal(stations[id],state.active?'KASUS / '+state.active.title:'LATIHAN MANDIRI',`
-    ${campaign.length?`<div class="info-strip">${explain(guide[id])}</div><h3>Bukti kasus</h3>${evidenceList(campaign)}`
+    ${campaign.length?`<div class="info-strip">${escape(story(state.active).hook)}${state.active.caseId==='case-2'?`<small class="deviceInfo">${escape(contextNote(state.active.caseId))}</small>`:''}</div><h3>Pilih bukti untuk diperiksa</h3>${evidenceList(campaign)}`
       :'<div class="info-strip">Untuk melihat bukti kasus, terima kasus di Papan misi. Kamu bisa langsung berlatih di sini.</div>'}
-    <section class="practice-list">
+    <details class="practice-list" ${state.active?'':'open'}><summary>Latihan terpisah • opsional</summary>
       <h3>${id==='logs'?'Latihan membaca log':'Latihan sesi ini'}</h3>
       <p>${id==='logs'?'Coba beberapa pola login.':'Gunakan data contoh atau masukkan data fiktif.'} Hasil latihan tidak masuk ke jurnal atau skor kasus.</p>
       ${id==='logs'?'<div class="modal-actions"><button class="button secondary" data-login-lab="open">Simulasi login</button></div>':`
         <div id="samples" role="status">Memuat bukti…</div>
         <div class="modal-actions"><button class="button secondary" data-practice="${id}">Tambah bukti latihan</button></div>`}
-    </section>`);
+    </details>`);
   const samples=$('samples');
   if(samples){
     try{
@@ -489,7 +510,6 @@ function practiceForm(id){
     controls.forEach(control=>control.disabled=true);
     try{
       const item=await api('practice',{station:id,...data});
-      sound.play('saved');
       if(form.isConnected&&modalOpen)showEvidence(item,true);
     }catch(e){error.textContent=e.message;}
     finally{controls.forEach(control=>control.disabled=false);}
@@ -497,83 +517,210 @@ function practiceForm(id){
 }
 
 function metadataPanel(item,mark){
-  const fields=Object.entries(item.metadata);
+  const {fields,summarized}=fileMetadata(item);
   if(!fields.length)return '';
-  return `${mark?'<p>Centang detail penting sebelum menganalisis bukti. Detail yang kamu pilih akan muncul di jurnal.</p>':''}
+  return `${mark?'<p>Tandai detail penting untuk disertakan di jurnal (opsional).</p>':''}
     <div class="metadata ${item.station==='files'?'file-fields':''}">${fields.map(([key,value],i)=>{
-      const selectable=mark&&value!=null;
+      const selectable=mark&&value!=null&&i<6;
       const volume=key==='Byte terkirim'&&value&&/^[1-9]\d*000000$/.test(value)
-        ?` (${value.slice(0,-6)} MB)`:'';
+        ?` (${String(value).slice(0,-6)} MB)`:'';
       return `<div>${selectable?`<input type="checkbox" id="indicator-${i}" name="indicator" value="${escape(key)}">`:''}
         <span>${explain(key)}<strong>${escape(value??'Belum diketahui')}${escape(volume)}</strong></span>
         ${selectable?`<label for="indicator-${i}" aria-label="${escape(key)}"></label>`:''}</div>`;
-    }).join('')}</div>`;
+    }).join('')}</div>
+    ${summarized?'<p class="muted">Sumber hanya mencantumkan hasil perbandingan hash. Nilai SHA-256 lengkap tidak disertakan.</p>':''}`;
 }
 
-async function inspect(id,practice=false){
-  showEvidence(await api(practice?'practice/inspect':'inspect',{evidenceId:id}),practice);
-  sound.play('click');
-}
-
-function showEvidence(e,practice){
-  const findings=practice?[]:state.active.findings.filter(f=>f.evidenceId===e.id);
-  const hints={
-    'net-flow':'Apakah alamat tujuan transfer terdaftar?',
-    'invoice-file':'Apakah ekstensi terakhir sesuai dengan format berkas acuan?'
-  };
-  const hint=!practice&&hints[e.id];
-  const mark=hint&&!findings.length;
-  const raw=`<pre class="raw-evidence">${escape(e.raw)}</pre>`;
-  modal(e.title,practice?'LATIHAN / '+stations[e.station]:'BUKTI KASUS / '+e.id,`
-    <div class="source-label">SUMBER: ${explain(e.source)}</div>
-    <div class="info-strip">${explain(e.summary)}</div>
-    ${metadataPanel(e,mark)}
-    ${hint?`<p>${explain(hint)}</p>`:''}
-    ${e.id==='process-net'||e.id==='process-log'?`<p>${explain('Proses induk (parent process) membantu menelusuri asal proses ini.')}</p>`:''}
-    ${practice||hint?`<details><summary>Lihat teks mentah</summary>${raw}</details>`:raw}
-    <div id="analysis" role="status">${findings.map(findingCard).join('')}</div>
-    <div class="modal-actions">
-      <button class="button secondary" data-station="${escape(e.station)}">← ${escape(stations[e.station])}</button>
-      ${practice?`<button class="button primary" data-practice-analyze="${escape(e.id)}">Analisis latihan</button>`:
-        `<button class="button primary" data-analyze="${escape(e.id)}">${findings.length?'Lihat temuan di jurnal':'Analisis & catat temuan'} →</button>`}
-    </div>`);
-}
 function riskLabel(level){
   const label={LOW:'Rendah',MEDIUM:'Sedang',HIGH:'Tinggi'}[level];
   return label?`Risiko: ${label} (${level})`:level;
 }
+const clueKey=id=>`clue-${state.user.id}-${state.active.id}-${id}`;
+function cluePanel(e,c){
+ const solved=local(clueKey(e.id))==='yes';
+ return `<section class="clue"><div class="clue-heading"><strong>${icon('search',20)} Cari jejak</strong><small>Coba klik satu baris • bebas mengulang</small></div>
+  <p>${escape(c.question)}</p><div class="keyTip">${escape(translateLine(e))}</div>
+  <div class="clue-lines">${c.lines.map((line,i)=>`<button type="button" data-line="${i}" ${solved?'disabled':''} class="${solved&&i===c.index?'match':''}"><span>${String(i+1).padStart(2,'0')}</span><code>${escape(line)}</code></button>`).join('')}</div>
+  <div class="clue-feedback" role="status">${solved?icon('check',19)+escape(c.why):''}</div></section>`;
+}
+function activateClue(e,c){
+ const section=document.querySelector('.clue'),feedback=section.querySelector('.clue-feedback');
+ section.addEventListener('click',event=>{
+  const line=event.target.closest('[data-line]');
+  if(!line||line.disabled)return;
+  section.querySelectorAll('.miss').forEach(b=>b.classList.remove('miss'));
+  const right=Number(line.dataset.line)===c.index;
+  line.classList.add(right?'match':'miss');
+  if(right){
+   local(clueKey(e.id),'yes');
+   section.querySelectorAll('button').forEach(b=>b.disabled=true);
+  }
+  feedback.classList.toggle('wrong',!right);
+  feedback.innerHTML=icon(right?'check':'help',20)+escape(right?c.why:c.hint);
+  beep(right?680:242);
+ });
+}
+async function inspect(id,practice=false){
+ mix.cue('scan');
+ const view=currentView;
+ const e=await api(practice?'practice/inspect':'inspect',{evidenceId:id});
+ if(currentView!==view||!state)return;
+ const findings=practice?[]:state.active.findings.filter(f=>f.evidenceId===e.id);
+ const task=!practice&&challenge(e.id,e.raw);
+ const raw=`<pre class="raw-evidence">${escape(e.raw)}</pre>`;
+ const mark=!practice&&!findings.length&&Object.keys(e.metadata).length>0;
+ modal(e.title,(practice?'Latihan':'Bukti kasus')+' / '+stations[e.station],`
+  <div class="source-label">${icon(e.station,20)} ${explain(e.source)}</div>
+  ${task?cluePanel(e,task):raw}
+  ${findings.length||practice?`<div class="info-strip">${explain(e.summary)}</div>`:''}
+  ${practice?metadataPanel(e,mark):`<details class="extraData"><summary>Rincian teknis dan penanda • opsional</summary>${metadataPanel(e,mark)}</details>`}
+  ${e.id==='process-net'||e.id==='process-log'?`<p>${explain('Proses induk (parent process) membantu menelusuri asal proses ini.')}</p>`:''}
+  <div id="analysis" role="status">${findings.map(findingCard).join('')}</div>
+  <div class="modal-actions">
+   <button class="button secondary" data-station="${escape(e.station)}">${icon('back',20)} ${escape(stations[e.station])}</button>
+   ${practice?`<button class="button primary" data-practice-analyze="${escape(e.id)}">Analisis latihan</button>`:
+    `<button class="button primary" data-analyze="${escape(e.id)}">${findings.length?'Lihat temuan di jurnal':'Analisis & catat temuan'} ${icon('right')}</button>`}
+  </div>`,true);
+ if(task)activateClue(e,task);
+}
+function afterAnalysis(found){
+ const a=state.active,step=guidance();
+ const findings=a.findings.filter(f=>f.evidenceId===found.id);
+ const next=route(a,step);
+ modal('Temuan tercatat',`${a.title} / ${a.analyzedCount} dari ${a.evidences.length} bukti`,`
+ <div class="success-head">${icon('check',28)} ${escape(found.title)}</div>
+ ${findings.map(findingCard).join('')}<p class="step-call">${escape(step.target==='journal'?story(a).compare:step.text)}</p>
+ <div class="modal-actions">${a.questions[a.npc][found.id]?`<button class="button secondary" data-travel="${a.npc}">Tunjukkan ke ${actor(a.npc)}</button>`:''}
+ <button class="button primary" ${step.target==='journal'?'data-tab="compare"':`data-travel="${step.target}"`}>${escape(next)} ${icon('right')}</button></div>`);
+ beep(660);
+}
 function findingCard(f){
-  const evidence=state.active?.evidences.find(e=>e.id===f.evidenceId);
-  return `<div class="find-card">
-    <strong>${escape(f.category)} · ${escape(riskLabel(f.severity))}</strong>
-    <p>${explain(f.explanation)}</p>
-    <small class="muted">${evidence?`Sumber: ${escape(f.evidenceId)} · ${escape(evidence.title)}`:'Latihan mandiri · Tidak memengaruhi skor kasus'}</small>
-  </div>`;
+ const e=state.active?.evidences.find(e=>e.id===f.evidenceId);
+ return `<div class="find-card" data-level="${escape(f.severity)}">
+  <div class="finding-title"><strong>${escape(f.category)}</strong><span>${escape(riskLabel(f.severity).split(' (')[0])}</span></div>
+  <p>${explain(f.explanation)}</p>
+  ${e?`<button class="source-link" data-inspect="${escape(e.id)}">${icon(e.station,18)}${escape(e.title)} ${icon('next',16)}</button>`:'<small>Latihan mandiri · Tidak memengaruhi skor kasus</small>'}
+ </div>`;
 }
-function journal(tab,delay=0){
+function sourceOptions(a){
+ const sources=a.evidences.filter(e=>e.analyzed).map(e=>({id:e.id,label:e.title}));
+ if(a.interviewed)sources.push({id:'witness',label:'Keterangan '+actor(a.npc)});
+ return sources;
+}
+async function compareWorkspace(a){
+ const sources=sourceOptions(a),host=$('comparison');
+ if(!host||sources.length<2)return;
+ const options=sources.map(s=>`<option value="${escape(s.id)}">${escape(s.label)}</option>`).join('');
+ host.innerHTML=`<div class="compare-grid">${[0,1].map(i=>`<section><label>Sumber ${i+1}<select id="compare${i}">${options}</select></label><pre class="raw-evidence"></pre></section>`).join('')}</div><div id="links" role="status"></div>`;
+ const selects=[...host.querySelectorAll('select')],panes=host.querySelectorAll('pre');
+ selects[1].selectedIndex=1;
+ let turn=0;
+ async function source(id){
+  if(id!=='witness')return (await api('inspect',{evidenceId:id})).raw;
+  return a.testimony;
+ }
+ async function change(event){
+  const batch=++turn;
+  if(selects[0].value===selects[1].value){
+   const swap=selects[event?.target===selects[0]?1:0];
+   swap.selectedIndex=(swap.selectedIndex+1)%sources.length;
+  }
+  const links=host.querySelector('#links');
+  links.textContent='Mencocokkan sumber…';
+  panes.forEach(p=>p.textContent='');
+  try{
+   const texts=await Promise.all(selects.map(s=>source(s.value)));
+   if(batch!==turn||!host.isConnected)return;
+   const tokens=compareSources(...texts);
+   function paint(token){
+    texts.forEach((t,i)=>{
+     const parts=t.split(/(\b(?:\d{1,3}(?:\.\d{1,3}){3}|(?:PC|S|K|P|AR)-\d+|[QA]\d+|\w+\.\w+(?:\.exe)?|[0-9]{4,}|[a-z]{3,})\b)/gi);
+     panes[i].innerHTML=parts.map(p=>p.toLowerCase()===token?`<mark>${escape(p)}</mark>`:escape(p)).join('');
+    });
+   }
+   paint(null);
+   links.innerHTML=tokens.length?`<strong>Sorot jejak yang sama</strong><div class="token-row">${tokens.map(t=>`<button data-token="${escape(t)}">${escape(t)}</button>`).join('')}</div>`:'Tidak ada istilah yang sama persis. Bandingkan izin, urutan waktu, dan perbedaan alamat.';
+   links.onclick=event=>{
+    const b=event.target.closest('[data-token]');if(!b)return;
+    const active=b.classList.contains('selected');
+    links.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',!active&&x===b));
+    paint(active?null:b.dataset.token);
+   };
+  }catch(err){links.textContent=err.message;}
+ }
+ selects.forEach(s=>s.onchange=change);
+ await change();
+}
+const notesKey=()=>`draft-notes-${state.user.id}-${state.active.id}`;
+function journal(tab){
  if(!state)return;
- sound.play('journal',delay);
  const a=state.active;
- if(!tab)tab=guidance().target==='history'?'history':'findings';
- const tabs='<div class="notebook-tabs"><button data-tab="findings" class="'+(tab==='findings'?'selected':'')+'">Temuan aktif</button><button data-tab="notes" class="'+(tab==='notes'?'selected':'')+'">Catatan</button><button data-tab="history" class="'+(tab==='history'?'selected':'')+'">Riwayat & laporan</button></div>';
+ if(!tab)tab=guidance().target==='history'?'history':state.active?.evidences.every(e=>e.analyzed)?'compare':'findings';
+ const tabs=[['findings','Temuan'],['compare','Bandingkan'],['wall','Papan'],['talk','Saksi'],['notes','Catatan'],['history','Riwayat']];
+ const nav=`<div class="notebook-tabs">${tabs.map(([k,label])=>`<button data-tab="${k}" class="${tab===k?'selected':''}" aria-pressed="${tab===k}">${label}</button>`).join('')}</div>`;
  let content='';
-if(tab==='history'){content=state.history.length?state.history.map(r=>'<div class="history-row"><span class="mint">#'+r.id+'</span><div><strong>'+escape(state.cases.find(c=>c.id===r.case_id)?.title)+'</strong><small>'+escape(r.completed_at)+' UTC · Skor '+r.score+'/100</small></div><a class="button secondary" href="api/report?id='+r.id+'" download>Laporan TXT ↓</a></div>').join(''):'<div class="empty-state">Selesaikan satu kasus untuk melihat dan mengunduh laporannya di sini.</div>';}
-else if(!a)content='<div class="empty-state"><div class="large-icon">▤</div><p>Belum ada kasus aktif. Buka Papan misi untuk memilih kasus.</p></div>';
-else if(tab==='notes'){content='<p>Catat hal penting dan pertanyaan yang masih perlu dijawab. Klik Simpan catatan sebelum menutup jurnal.</p><label>Catatan investigasi<textarea id="notesInput" maxlength="4000" rows="7">'+escape(a.notes)+'</textarea></label><div class="modal-actions"><button class="button primary" data-save-notes>Simpan catatan</button></div>';}
-else {
- const step=guidance();
- content=`<div class="info-strip">${explain(a.briefing)}</div>
-   <p class="source-label">${a.analyzedCount} / ${a.evidences.length} BUKTI DIANALISIS · WAWANCARA ${a.interviewed?'SELESAI':'BELUM'}</p>
-   ${a.findings.map(findingCard).join('')}
-   ${step.target==='journal'?`<p>Bandingkan temuan di atas. Bukti mana yang mendukung kesimpulanmu?</p>
-     <div class="modal-actions"><button class="button primary" data-reviewed>Selesai meninjau →</button></div>`
-     :`<p class="quest-line">${explain(step.text)}</p>`}`;
+ if(tab==='wall')return a?linkBoard():missions();
+ if(tab==='talk'&&a){
+  content='<div class="witnesses">'+['raka','sari','naya'].map(id=>'<button data-travel="'+id+'"><span class="face '+id+'"></span>'+actor(id)+'</button>').join('')+'</div>'+
+   (a.desk.turns.map((t,i)=>'<div class="quote"><strong>'+escape(t.prompt)+'</strong><p>'+actor(t.npc)+' • '+explain(t.reply)+'</p><button class="link-action" data-hear="'+i+'">Dengar '+actor(t.npc)+'</button></div>').join('')||'<p>Temui petugas untuk mencatat keterangan.</p>');
+ }else if(tab==='history'){
+  content=state.history.length?state.history.map(r=>`<div class="history-row"><span class="mint">#${r.id}</span><div><strong>${escape(state.cases.find(c=>c.id===r.case_id)?.title)}</strong><small>${escape(r.completed_at)} UTC · Skor ${r.score}/100</small></div><a class="button secondary" href="api/report?id=${r.id}" download>Laporan TXT ${icon('download',18)}</a></div>`).join(''):'<div class="empty-state">Selesaikan satu kasus untuk membuka laporan investigasimu.</div>';
+ }else if(!a){
+  content=`<div class="empty-state">${icon('journal',40)}<p>Belum ada kasus aktif.</p><button class="button primary" data-missions>Buka papan misi</button></div>`;
+ }else if(tab==='notes'){
+  const draft=session(notesKey());
+  content=`<label>Catatan investigasi<textarea id="notesInput" maxlength="4000" rows="7" placeholder="Tulis hal yang perlu dicocokkan atau pertanyaan untuk saksi…">${escape(draft??a.notes)}</textarea></label>
+   <small class="muted" id="noteStatus" role="status">${draft!==null?'Draf di tab ini belum disimpan ke server.':'Simpan ke server agar catatan masuk ke laporan.'}</small>
+   <div class="modal-actions"><button class="button primary" data-save-notes>${icon('save')} Simpan catatan</button></div>`;
+ }else{
+  const step=guidance();
+  const next=`<div class="modal-actions">${step.target==='journal'?
+    tab==='compare'?`<button class="button primary" data-reviewed>Ke Meja Keputusan ${icon('right')}</button>`:
+    `<button class="button primary" data-tab="compare">Bandingkan bukti ${icon('right')}</button>`:
+    `<button class="button primary" data-travel="${step.target}">${escape(route(a,step))} ${icon('route')}</button>`}</div>`;
+  if(tab==='compare'){
+   const scene=story(a);
+   const quiz=scene.quiz&&a.analyzedCount===a.evidences.length?`<section class="quiz"><strong>${escape(scene.quiz)}</strong>
+     <div>${scene.choices.map((t,i)=>`<button data-quiz="${i}">${escape(t)}</button>`).join('')}</div>
+     <span role="status" id="quizFeedback">Uji dugaanmu • tidak mengurangi nilai</span></section>`:'';
+   content=`<p>${escape(scene.compare)} ${quiz?'<button class="jumpQuiz" data-jump>Uji dugaan ↓</button>':''}</p>`+(sourceOptions(a).length>=2?'<div id="comparison"></div>':'<div class="info-strip">Catat dua bukti, atau satu bukti dan satu keterangan saksi.</div>')+quiz+next;
+  }else{
+   const testimony=a.testimony;
+   content=`<div class="spread"><section><div class="caseBookmark">${caseArt(state.cases.find(x=>x.id===a.caseId),'')}</div><h3>${escape(a.title)}</h3><p>${explain(story(a).hook)}</p>
+    ${a.interviewed?`<details class="testimony"><summary>Keterangan ${actor(a.npc)}</summary>${testimony?`<p>${explain(testimony)}</p>`:`<button class="button secondary" data-travel="${a.npc}">Temui saksi lagi</button>`}</details>`:''}
+    <button class="link-action" data-tab="wall">${icon('thread')} Buka papan hubungan</button>
+    </section><section><p class="source-label">${a.analyzedCount} / ${a.evidences.length} bukti dianalisis</p>
+    ${a.findings.map(findingCard).join('')}<p>${explain(step.text)}</p></section></div>${next}`;
+  }
+ }
+ modal('Jurnal kasus',a&&tab!=='history'?a.title:'Arsip investigasi',nav+content,['compare','findings'].includes(tab));
+ $('modal').classList.add('notebook');mix.cue('journal');
+ if(tab==='compare'&&a){
+  mix.compare(true);compareWorkspace(a);
+  const scene=story(a);
+  for(const el of document.querySelectorAll('[data-quiz]'))el.onclick=e=>{
+   e.stopPropagation();
+   const ok=Number(el.dataset.quiz)===scene.correct;
+   for(const item of document.querySelectorAll('[data-quiz]'))item.classList.remove('right','wrong');
+   el.classList.add(ok?'right':'wrong');
+   $('quizFeedback').textContent=(ok?'Tepat. ':'Coba lagi. ')+scene.why;
+   mix.cue(ok?'clue':'retry');
+   const dest=document.querySelector('[data-reviewed]')||$('quizFeedback');
+   dest.scrollIntoView({block:'nearest',behavior:'instant'});
+  };
+ }
+ if($('notesInput'))$('notesInput').oninput=e=>{
+  const unchanged=e.target.value===(a.notes??'');
+  const saved=session(notesKey(),unchanged?null:e.target.value);
+  if(unchanged&&saved){$('noteStatus').textContent='Tidak ada perubahan.';return;}
+  $('noteStatus').textContent=saved?'Draf di tab ini belum disimpan ke server.':'Simpan sebelum menutup jurnal.';
+ };
 }
-modal('Jurnal kasus',a&&tab!=='history'?a.title:'ARSIP INVESTIGASI',tabs+content);}
 const draftKey=()=>state?'verdict-'+state.user.id+'-'+state.active?.id:'';
-function verdict(){const a=state.active;if(a.analyzedCount<2){toast(guidance().text);return;}let draft={};try{draft=JSON.parse(sessionStorage.getItem(draftKey())||'{}');}catch{}
-sound.play('click');
+function verdict(){mix.cue('map');const a=state.active;if(a.analyzedCount<2){toast("Analisis minimal dua bukti untuk membuka meja keputusan.");return;}const draft=caseDraft(session(draftKey()),{});
 modal('Susun kesimpulan','MEJA KEPUTUSAN / '+a.title,`
+  <div class="info-strip"><strong>${escape(story(a).hook)}</strong><br>Pilih jawaban, centang bukti yang mendukungnya, lalu tentukan tindakanmu.</div>
+  ${session(notesKey())!==null?'<div class="note-alert">Draf catatan akan ikut disimpan saat kamu mengirim keputusan. <button class="link-action" data-tab="notes">Buka catatan</button></div>':''}
   <form id="verdictForm">
     <label>Keputusan<select id="verdictSelect" required>
       <option value="">Pilih kesimpulan…</option>
@@ -581,18 +728,19 @@ modal('Susun kesimpulan','MEJA KEPUTUSAN / '+a.title,`
       <option value="SUSPICIOUS">Mencurigakan — perlu pemeriksaan lanjutan</option>
       <option value="INSUFFICIENT_EVIDENCE">Bukti tidak cukup — indikasi belum jelas</option>
     </select></label>
-    <div class="objective-label">BUKTI PENDUKUNG · PILIH MINIMAL SATU</div>
+    <div class="objective-label">BUKTI PENDUKUNG</div>
     ${a.evidences.filter(e=>e.analyzed).map((e,i)=>`<div class="citation">
-      <input type="checkbox" name="citation" id="citation-${i}" value="${escape(e.id)}" ${draft.citations?.includes(e.id)?'checked':''}>
-      <span><label for="citation-${i}">${escape(e.id)} · ${escape(e.title)}</label>
+      <input type="checkbox" name="citation" id="citation-${i}" value="${escape(e.id)}" ${Array.isArray(draft.citations)&&draft.citations.includes(e.id)?'checked':''}>
+      <span><label for="citation-${i}">${escape(titleOf(e))}</label>
         <small>${explain(a.findings.find(f=>f.evidenceId===e.id)?.explanation)}</small></span></div>`).join('')}
-    ${conclusionGuide}
-    <label>Alasan dan tindakan lanjutan (30–2.000 karakter)
-      <textarea id="reasonInput" aria-describedby="conclusionSteps" minlength="30" maxlength="2000" required rows="5" placeholder="Saya menemukan … Bukti … menunjukkan … Karena itu, saya memilih … Saya menyarankan …">${escape(draft.reason)}</textarea>
+    <details><summary>Panduan menulis</summary>${conclusionGuide}</details>
+    ${a.desk.links.some(l=>l.cite)?'<div class="info-strip">Dugaan dari papan'+a.desk.links.filter(l=>l.cite).map(l=>'<p>'+relationship(a.pins,l)+'</p>').join('')+'</div>':''}
+    ${a.actions?.length?'<label>Tindakan<select id="decisionAction" required><option value="">Pilih tindak lanjut…</option>'+a.actions.map(t=>'<option>'+escape(t)+'</option>').join('')+'</select></label>':''}
+    <label>Tulis alasanmu (30–2.000 karakter)<small>${escape(story(a).reason)}</small>
+      <textarea id="reasonInput" aria-describedby="conclusionSteps" minlength="30" maxlength="2000" required rows="5" placeholder="Apa yang sudah terbukti? Apa yang masih perlu diperiksa?">${escape(draft.reason)}</textarea>
     </label>
     <details><summary>Cara menghitung skor</summary>
-      <p>Setiap bukti yang dianalisis bernilai 10 poin dan setiap bukti yang dicentang bernilai 5 poin. Wawancara bernilai 5 poin dan keputusan yang tepat bernilai 35 poin.</p>
-      <p>Kelengkapan alasan bernilai 15 poin. Sistem mencari tiga konsep berdasarkan kata kunci. Setiap konsep yang dikenali bernilai 5 poin.</p>
+      <p>Analisis bukti: 30 poin. Rujukan: 15. Wawancara: 5. Keputusan: 35. Konsep dalam alasan: 15. Sistem menilai konsep berdasarkan kata kunci.</p>
     </details>
     <p class="muted">Setelah dikirim, keputusan ini tidak bisa diubah. Kamu bisa mengulang kasus dari Papan misi.</p>
     <div id="verdictError" class="form-error" role="alert"></div>
@@ -600,91 +748,105 @@ modal('Susun kesimpulan','MEJA KEPUTUSAN / '+a.title,`
       <button class="button primary" type="submit">Kirim keputusan →</button></div>
   </form>`);
 $('verdictSelect').value=draft.verdict||'';
-const saveDraft=()=>{try{sessionStorage.setItem(draftKey(),JSON.stringify({verdict:$('verdictSelect').value,reason:$('reasonInput').value,citations:[...document.querySelectorAll('[name=citation]:checked')].map(e=>e.value)}));}catch{}};
+if($('decisionAction'))$('decisionAction').value=draft.action||'';
+const saveDraft=()=>{try{sessionStorage.setItem(draftKey(),JSON.stringify({...attempt(a),action:$('decisionAction')?.value||'',verdict:$('verdictSelect').value,reason:$('reasonInput').value,citations:[...document.querySelectorAll('[name=citation]:checked')].map(e=>e.value)}));}catch{}};
 $('verdictForm').oninput=saveDraft;$('verdictForm').onchange=saveDraft;
 $('verdictForm').onsubmit=async e=>{
-  e.preventDefault();
-  const btn=e.target.querySelector('[type=submit]'),error=$('verdictError');
-  const key=draftKey(),reason=$('reasonInput').value;
-  btn.disabled=true;
-  try{
-    const r=await api('submit',{verdict:$('verdictSelect').value,reason,
-      citations:[...e.target.querySelectorAll('[name=citation]:checked')].map(box=>box.value)});
-    try{sessionStorage.removeItem(key);}catch{}
-    const levelUp=r.state.progress.level>state.progress.level;
-    setState(r.state);
-    result(r,reason,levelUp);
-  }catch(e){error.textContent=e.message;}
-  finally{if(btn.isConnected)btn.disabled=false;}
+ e.preventDefault();
+ const form=e.target,btn=form.querySelector('[type=submit]');
+ if(btn.disabled)return;
+ const citations=[...form.querySelectorAll('[name=citation]:checked')].map(e=>e.value);
+ const errorArea=$('verdictError');
+ if(!citations.length){errorArea.textContent='Centang setidaknya satu bukti pendukung.';return;}
+ const decision={...attempt(a),action:$('decisionAction')?.value||'',verdict:$('verdictSelect').value,reason:$('reasonInput').value,citations};
+ const key=draftKey(),noteKey=notesKey(),notes=session(noteKey),view=currentView;
+ btn.disabled=true;
+ try{
+  if(notes!==null){
+   const updated=await api('notes',{notes});
+   if(session(noteKey)===notes)session(noteKey,null);
+   if(view!==currentView)return;
+   setState(updated);
+  }
+  const before=state.cases;
+  const r=await api('submit',decision);
+  session(key,null);session(noteKey,null);
+  setState(r.state);result(r,before,decision.reason);
+ }catch(e){
+  if(view===currentView)errorArea.textContent=e.message;else toast(e.message);
+ }finally{btn.disabled=false;}
 };
 }
-function result({result:v,runId,firstFinish},reason,levelUp){
-  const evaluation=`
-    ${levelUp?`<div class="info-strip">Naik ke level ${state.progress.level} · ${grades[Math.min(state.progress.level-1,3)]}</div>`:''}
-    ${evaluationHtml(v,reason)}
-    <p class="muted">Laporan dan evaluasi tersimpan di jurnal. XP hanya bertambah jika skor terbaikmu meningkat.</p>
-    <div class="modal-actions">
-      <a class="button secondary" href="api/report?id=${runId}" download>Unduh laporan TXT ↓</a>
-      <button class="button primary" data-missions>Papan misi →</button>
-    </div>`;
-  if(firstFinish){
-    sound.play('campaign');
-    return showVictory(`<section class="final-evaluation"><h3>Evaluasi kasus terakhir · #${runId}</h3>${evaluation}</section>`);
-  }
-  sound.play(v.passed?'passed':'failed');
-  if(levelUp)sound.play('level',1.2);
-  modal('Hasil investigasi','EVALUASI KASUS / #'+runId,evaluation);
-}
-function profile(){
- const {user,progress:p,campaign:c}=state;
- modal('Identitas investigator','PROFIL PERSONEL',`
-   <div class="info-strip"><strong>${escape(user.displayName)}</strong><br>@${escape(user.username)} · ${grades[Math.min(p.level-1,3)]}</div>
-   <div class="profile-stats"><div><strong>${p.level}</strong><small>LEVEL</small></div>
-     <div><strong>${p.xp}</strong><small>TOTAL XP</small></div>
-     <div><strong>${c.passed}/${state.cases.length}</strong><small>KASUS LULUS</small></div></div>
-   <p>Nama investigator ini tercantum di setiap laporan. Progres, posisi, catatan yang kamu simpan, dan riwayat kasus tersimpan di server CyberCase.</p>
-   <div class="modal-actions">
-     <button class="button secondary" data-finale="badges">Pencapaian & pembelajaran</button>
-     ${c.complete?'<button class="button primary" data-finale="recap">Penghargaan & sertifikat</button>':''}
-   </div>
-   <div class="modal-actions"><a class="button secondary" href="riwayat">Lihat riwayat laporan</a><button class="button danger" data-logout>Keluar akun</button></div>`);
+function result(r,before,reason){
+ const v=r.result;
+ const unlocked=state.cases.find(c=>c.unlocked&&before.some(x=>x.id===c.id&&!x.unlocked));
+ const completed=state.cases.every(c=>c.bestScore>=state.passScore);
+ const summary=!v.passed?'Perlu investigasi ulang':unlocked?'Kasus berikutnya terbuka':completed?'Semua kasus tuntas':'Investigasi lulus';
+ mix.cue(r.firstFinish?'campaign':v.passed?'passed':'failed');
+ modal(r.firstFinish?'Seluruh kasus tuntas':v.passed?'Kasus selesai':'Perlu ditinjau','Hasil investigasi #'+r.runId,`
+  ${r.firstFinish?victory(state):''}
+  <div class="caseMeter closedCase"><progress aria-label="Progres kasus" value="1" max="1"></progress><b>Laporan terkirim · 100%</b></div><div class="outcome"><div class="face player ${v.passed?'':'react'}"></div><div><strong>${summary}</strong><p>${escape(r.ending)}</p></div></div>
+  ${unlocked?'<h3>'+escape(unlocked.title)+'</h3>'+caseArt(unlocked,'Baru'):''}
+   ${evaluationHtml(v,reason)}
+<p class="muted">${v.passed?'Laporan tersimpan di jurnal.':'Ulangi kasus dari papan misi.'} XP bertambah saat skor terbaik meningkat.</p>
+  <div class="modal-actions">
+   <a class="button secondary" href="api/report?id=${r.runId}" download>${icon('download')} Unduh laporan TXT</a>
+   <button class="button primary" data-missions>Papan misi ${icon('right')}</button>
+  </div>`,true);
+ if(r.firstFinish)countScore($('campaignScore'),state.campaign.total);
 }
 function finale(page){
  if(page==='office')return closeModal();
- if(page==='badges')return modal('Pencapaian','PROFIL PERSONEL',achievements(state));
- if(page==='recap'&&state.campaign.complete)showVictory();
+ if(page==='badges')return modal('Pencapaian','Profil • Unit Forensik Digital',achievements(state),true);
+ if(page==='recap'&&state.campaign.complete){
+  modal('Seluruh kasus tuntas','CyberCase • Unit Forensik Digital',victory(state),true);
+  countScore($('campaignScore'),state.campaign.total);
+ }
 }
-function showVictory(evaluation=''){
- modal('Misi telah selesai','CYBERCASE / UNIT FORENSIK DIGITAL',victory(state)+evaluation);
- countScore($('campaignScore'),state.campaign.total);
-}
+function profile(){modal('Identitas investigator','Profil personel',personnel(state));}
 function tutorial(step=1){
  const page=tutorialPage(step,!!state.active);
  modal(page.title,`TUTORIAL · ${step} / 3`,page.html);
 }
 function help(){
-  sound.play('click');
- modal('Cara bermain','PANDUAN INVESTIGATOR',`
-  <button class="button secondary" data-tour="1">Ulangi tutorial singkat</button>
-  <div class="info-strip">Ikuti tanda seru kuning untuk menemukan tujuan berikutnya. Klik atau ketuk objek agar karaktermu mendekat. Jika berjalan sendiri, tekan E saat nama objek muncul.</div>
+ const a=state.active,step=guidance();
+ modal('Cara bermain',a?a.title:'Mulai dari papan misi',`
+  <p>${escape(a?story(a).hook:'Pilih kasus, lalu cari tahu apa yang sebenarnya terjadi.')}</p>
+  <button class="button primary" data-travel="${step.target}">${escape(route(a,step))} →</button>
   <ol class="guide-steps">
-    <li><strong>Pilih kasus.</strong> Buka Papan misi di kanan atas kantor atau gunakan tombol di bawah catatan kasus.</li>
-    <li><strong>Temui petugas.</strong> Raka berada di kiri dekat rak server, Sari di tengah, dan Naya di kanan. Lihat nama yang perlu kamu temui di catatan kasus.</li>
-    <li><strong>Periksa bukti.</strong> Terminal Log ada di kiri, Meja Berkas di kiri bawah, dan Terminal Jaringan di kanan. Buka bukti lalu pilih Analisis &amp; catat temuan.</li>
-    <li><strong>Buka jurnal.</strong> Tekan J untuk membandingkan temuan. Kamu juga bisa menulis catatan dan mengunduh laporan kasus yang sudah selesai.</li>
-    <li><strong>Kirim keputusan.</strong> Setelah menganalisis minimal dua bukti, buka Meja Keputusan di tengah atas. Pilih kesimpulan, centang bukti pendukung, lalu tulis alasanmu.</li>
+    <li><strong>Tanya saksi.</strong> Klik pertanyaan atau tekan nomor pilihan. Sesudah mendengar jawabannya, klik tombol kuning untuk melanjutkan.</li>
+    <li><strong>Cari tiga bukti.</strong> Klik nama bukti. Coba pilih baris yang penting, lalu tekan <b>Analisis &amp; catat temuan</b>. Kamu boleh kembali ke saksi untuk menanyakan bukti itu.</li>
+    <li><strong>Bandingkan.</strong> Baca dua catatan berdampingan. Apa yang sama? Apa yang berbeda? Papan hubungan dan latihan boleh dilewati.</li>
+    <li><strong>Putuskan.</strong> Pilih kesimpulan, centang bukti, pilih tindakan dan tulis alasan. Skor ${state.passScore} membuka kasus berikutnya.</li>
   </ol>
-  ${conclusionGuide}
-  <p><kbd>WASD</kbd> atau tombol panah untuk berjalan. Tekan <kbd>Esc</kbd> untuk menutup panel.</p>
-  <p>Skor minimal 70 membuka kasus berikutnya. Setiap kenaikan satu poin pada skor terbaik memberi 5 XP. Kamu naik satu level setiap 500 XP.</p>
-  <h3>Penghargaan akhir</h3>
-  <p>Lulus ketiga kasus untuk membuka sertifikat di profil. Predikat mengikuti jumlah skor terbaik: Baik (210–239), Sangat Baik (240–269), Istimewa (270–299), dan Sempurna (300). Buka Pencapaian untuk melihat lencana dan rekap pembelajaran.</p>
+  <p>Klik petunjuk kuning di kiri atas untuk berjalan otomatis ke depan meja. Jika berjalan sendiri, berdirilah di tanda lantai dan tekan E. Gunakan panah atau WASD untuk berjalan. Esc menutup jendela.</p>
+  <button class="button secondary" data-tour="1">Coba latihan singkat</button>
+  <p>Lulus semua ${state.cases.length} kasus untuk membuka sertifikat di profil. Predikat mengikuti rata-rata nilai terbaik. Mulai 80 mendapat Sangat Baik, 90 Istimewa, dan 100 Sempurna.</p>
   <h3>Kamus forensik</h3>
   <div class="glossary">${Object.keys(glossary).map(explain).join(' ')}</div>
   <p class="muted">Semua kejadian kasus menggunakan waktu Jakarta (WIB). Latihan tidak mengubah skor kasus.</p>`);
 }
-$('modalContent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.matches('[type=submit],#sampleData,[data-term]'))return;action(b,async()=>{if(b.dataset.start){setState(await api('start',{caseId:b.dataset.start}));sound.play('saved');closeModal();toast(guidance().text);}
+$('modalContent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.matches('[type=submit],#sampleData,[data-term],[data-token],[data-line]'))return;action(b,async()=>{if(b.dataset.travel){goTo(b.dataset.travel);return;}if(b.dataset.start){
+ if(state.active?.caseId!==b.dataset.start)setState(await api('start',{caseId:b.dataset.start}));
+ mix.cue('mission');goTo(guidance().target);
+}
 else if(b.dataset.finale)finale(b.dataset.finale);
+else if(b.hasAttribute('data-jump')){
+ document.querySelector('[data-quiz]').focus({preventScroll:true});
+ document.querySelector('.quiz').scrollIntoView({block:'center'});
+}
+else if(b.dataset.hear!==undefined){
+ const t=state.active.desk.turns[Number(b.dataset.hear)];
+ if(b.dataset.playing==='yes'){mix.stopVoice();b.dataset.playing='';b.textContent='Dengar '+actor(t.npc);return;}
+ for(const el of document.querySelectorAll('[data-hear]')){
+   el.dataset.playing='';el.textContent='Dengar '+actor(state.active.desk.turns[Number(el.dataset.hear)].npc);
+ }
+ mix.speak(t.npc,t.reply,msg=>{
+   const playing=msg==='Berbicara'||msg==='Suara peramban';
+   b.dataset.playing=playing?'yes':'';
+   b.textContent=playing?'Hentikan':msg||'Dengar '+actor(t.npc);
+ });
+}
 else if(b.dataset.tour){
   const step=b.dataset.tour;
   if(step==='exit')closeModal();
@@ -696,15 +858,13 @@ else if(b.hasAttribute('data-reviewed')){
   reviewedRun=state.active.id;
   try{sessionStorage.setItem(reviewKey(),'yes');}catch{}
   renderQuest();
-  closeModal();
-  toast(guidance().text);
+  goTo('report');
 }
 else if(b.dataset.loginLab)loginLab();
 else if(b.dataset.practice)practiceForm(b.dataset.practice);
 else if(b.dataset.practiceInspect)await inspect(b.dataset.practiceInspect,true);
 else if(b.dataset.practiceAnalyze){
   const output=$('analysis');
-  sound.play('scan');
   const findings=await api('practice/analyze',{evidenceId:b.dataset.practiceAnalyze});
   output.innerHTML=findings.map(findingCard).join('');
   output.scrollIntoView({block:'nearest'});
@@ -713,18 +873,16 @@ else if(b.dataset.inspect)await inspect(b.dataset.inspect);
 else if(b.dataset.analyze){
   const found=state.active.evidences.find(e=>e.id===b.dataset.analyze);
   if(!found.analyzed){
-    sound.play('scan');
     const indicators=[...$('modalContent').querySelectorAll('[name=indicator]:checked')].map(el=>el.value);
-    setState(await api('analyze',{evidenceId:found.id,indicators}));
-    sound.play('saved',.32);
-    $('toast').hidden=true;
+    const view=currentView;setState(await api('analyze',{evidenceId:found.id,indicators}));if(view===currentView)afterAnalysis(found);
+    return;
   }
-  journal(undefined,found.analyzed?0:.55);
+  journal();
 }
-else if(b.dataset.station)await station(b.dataset.station);
+else if(b.dataset.station)goTo(b.dataset.station);
 else if(b.dataset.tab)journal(b.dataset.tab);
-else if(b.hasAttribute('data-save-notes')){setState(await api('notes',{notes:$('notesInput').value}));sound.play('saved');toast('Catatan investigasi tersimpan.');}
+else if(b.hasAttribute('data-save-notes')){const field=$('notesInput'),value=field.value,key=notesKey();field.readOnly=true;
+  try{setState(await api('notes',{notes:value}));if(session(key)===value)session(key,null);if($('noteStatus'))$('noteStatus').textContent='Tersimpan di server.';mix.cue('saved');toast('Catatan investigasi tersimpan.');}finally{field.readOnly=false;}}
 else if(b.hasAttribute('data-missions'))missions();
-else if(b.hasAttribute('data-logout')){await savePosition();await api('logout',{});leaveOffice();}});});
-api('state').then(s=>setState(s,true)).catch(e=>{if(e.status!==401)$('authError').textContent=e.message;});
-
+else if(b.hasAttribute('data-logout')){await savePosition();await api('logout',{});resetSession();}});});
+api('state').then(s=>{if(!state)setState(s,true);}).catch(e=>{if(e.status!==401)$('authError').textContent=e.message;});

@@ -17,13 +17,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="<%= context %>/favicon.svg?v=gerak5">
     <title>Riwayat Investigasi | CyberCase</title>
-    <link rel="stylesheet" href="<%= context %>/style.css">
-    <link rel="stylesheet" href="<%= context %>/style25.css">
-</head>
-<body>
+    <link rel="stylesheet" href="<%= context %>/style.css?v=gerak5">
+    <link rel="stylesheet" href="<%= context %>/style25.css?v=gerak5">
+<link rel="stylesheet" href="shift.css?v=gerak5"></head>
+<body class="history-page">
     <header class="topbar">
-        <a class="brand" href="<%= context %>/">CYBER<span class="mint">CASE</span></a>
+        <a class="brand" href="<%= context %>/"><img src="favicon.svg?v=gerak5" alt=""><span>CYBER<span class="mint">CASE</span></span></a>
         <a class="button secondary" href="<%= context %>/">Kembali ke kantor</a>
     </header>
     <main class="workspace">

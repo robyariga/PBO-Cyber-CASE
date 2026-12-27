@@ -1,4 +1,4 @@
-import {escape} from './guide.js';
+import {escape} from './guide.js?v=gerak5';
 
 // Pixel emblems use the same palette as the trophy on the decision desk.
 const symbols={
@@ -13,11 +13,11 @@ function emblem(id){
   return `<svg class="emblem" aria-hidden="true" viewBox="0 0 19 19" fill="currentColor" fill-rule="evenodd"><path d="${symbols[id]}"/></svg>`;
 }
 
-export function badges({campaign:c,cases}){
+export function badges({campaign:c,cases,passScore=70}){
   return [
-    ['search','Langkah Pertama','Lulus kasus pertama.',cases.some(m=>m.order===1&&m.bestScore>=70)],
+    ['search','Langkah Pertama','Lulus kasus pertama.',(cases[0]?.bestScore??0)>=passScore],
     ['star','Analisis Sempurna','Raih 100 poin dalam satu kasus.',cases.some(m=>m.bestScore===100)],
-    ['talk','Pewawancara Andal',`Wawancarai semua narasumber. ${c.interviews}/${cases.length}`,c.interviews===cases.length],
+    ['talk','Pewawancara Andal',`Tanya saksi utama di setiap kasus. ${c.interviews}/${cases.length}`,c.interviews===cases.length],
     ['file','Investigator Teliti',`Analisis semua bukti kasus. ${c.analyzed}/${c.evidenceCount}`,c.evidenceCount>0&&c.analyzed===c.evidenceCount],
     ['cup','Penuntas Misi','Lulus seluruh kasus.',c.complete],
     ['crown','Master Forensik',`Raih ${cases.length*100} poin dari seluruh kasus.`,c.complete&&c.total===cases.length*100]
@@ -55,7 +55,7 @@ export function victory({user,campaign:c,cases,progress}){
     <div class="tally"><div><small>SKOR TERBAIK</small><b><span id="campaignScore">${c.total}</span> / ${cases.length*100}</b></div>
       <div><small>PREDIKAT</small><b>${escape(c.grade)}</b></div>
       <div><small>TOTAL XP</small><b>${progress.xp.toLocaleString('id-ID')}</b></div></div>
-    <ol class="case-results">${cases.map(m=>`<li><span>0${m.order}</span> ${escape(m.title)} <strong>${m.bestScore}/100</strong></li>`).join('')}</ol>
+    <ol class="case-results">${cases.map(m=>`<li><span>${String(m.order).padStart(2,'0')}</span> ${escape(m.title)} <strong>${m.bestScore}/100</strong></li>`).join('')}</ol>
     ${c.certificate?`<small>${escape(c.certificate)} · Tuntas pada ${escape(c.completedAt)} UTC</small>`:''}
     <div class="modal-actions">
       <button class="button primary" data-finale="badges">Lihat pencapaian</button>

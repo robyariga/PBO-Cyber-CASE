@@ -73,6 +73,37 @@ export function wordDelay(word){
   return 80+Math.min(word.length,10)*6+pause;
 }
 
+export function tutorialPage(step,resume){
+  const pages=[
+    ['Temukan Papan misi',`
+      <p>Selamat datang di Unit Forensik Digital. Untuk memilih kasus, klik atau ketuk papan yang ditandai pada gambar kantor.</p>
+      <div class="tour-office">
+        <button class="tour-board" data-tour="2" aria-label="Papan misi"><span>Papan misi</span></button>
+      </div>
+      <p>Klik label kuning untuk berjalan otomatis. Kalau pakai tombol panah, berdirilah di depan meja lalu tekan <kbd>E</kbd>. Saat bertemu saksi, klik pertanyaan atau tekan angkanya.</p>`],
+    ['Baca satu bukti',`
+      <p>Di setiap bukti ada tantangan Cari jejak. Coba pilih baris yang menunjukkan pengguna <strong>berhasil masuk</strong>.</p>
+      <div class="tour-log">
+        <button data-tour="retry">08:10:03 WIB &nbsp; FAILED</button>
+        <button data-tour="3">08:11:12 WIB &nbsp; ACCEPTED</button>
+      </div>
+      <p role="status" id="tourFeedback">Ini contoh log latihan. Jawabanmu tidak memengaruhi skor.</p>`],
+    ['Dari temuan ke keputusan',`
+      <div class="info-strip"><strong>Tepat!</strong> ACCEPTED berarti pengguna berhasil masuk pada pukul 08.11 WIB.</div>
+      <p>Saat memeriksa bukti kasus, pilih <strong>Analisis &amp; catat temuan</strong> untuk menyimpan hasilnya di jurnal.</p>
+      <p>Buka jurnal dengan <kbd>J</kbd> untuk membandingkan bukti. Di Meja Keputusan, pilih kesimpulan dan jelaskan alasanmu.</p>
+      <p>Ketuk ikon di samping istilah seperti ${explain('hash')} untuk membaca artinya kapan saja.</p>`]
+  ];
+  const [title,body]=pages[step-1];
+  return {title,html:`<div class="tour">${body}
+    <div class="modal-actions">
+      ${step<3?'<button class="button secondary" data-tour="exit">Lewati tutorial</button>':''}
+      ${step>1?`<button class="button secondary" data-tour="${step-1}">Kembali</button>`:''}
+      ${step===3?`<button class="button primary" data-tour="${resume?'exit':'missions'}">${resume?'Kembali ke kasus':'Buka Papan misi'} →</button>`:''}
+    </div></div>`};
+}
+
+
 export const conclusionGuide=`
   <section class="conclusion-guide info-strip">
     <h3>Panduan menyusun kesimpulan</h3>
@@ -107,7 +138,7 @@ export function evaluationHtml(v,reason){
   return `<div class="score-display ${v.passed?'':'below-pass'}">
     <div class="score-circle">${v.score}<small>DARI 100</small></div>
     <div><p class="eyebrow">SKOR AKHIR</p>
-      <h3>${v.passed?'Investigasi lulus':'Skor belum mencapai 70'}</h3>
+      <h3>${v.passed?'Investigasi lulus':'Perlu ditinjau kembali'}</h3>
       <span>+${v.xpEarned} XP · ${v.correctVerdict?'Keputusan tepat':'Keputusan belum tepat'}</span>
     </div>
   </div>
@@ -122,34 +153,4 @@ export function evaluationHtml(v,reason){
     <h4>Alasanmu</h4><p class="submitted-reason">${escape(reason)}</p>
     <h4>Pembahasan kasus</h4><p>${explain(v.feedback)}</p>
   </details>`;
-}
-
-export function tutorialPage(step,resume){
-  const pages=[
-    ['Temukan Papan misi',`
-      <p>Selamat datang di Unit Forensik Digital. Untuk memilih kasus, klik atau ketuk papan yang ditandai pada gambar kantor.</p>
-      <div class="tour-office">
-        <button class="tour-board" data-tour="2" aria-label="Papan misi"><span>Papan misi</span></button>
-      </div>
-      <p>Di kantor, ketuk tanda seru kuning untuk menuju lokasi berikutnya. Kamu juga bisa berjalan dengan tombol panah dan menekan <kbd>E</kbd> saat sudah dekat.</p>`],
-    ['Baca satu bukti',`
-      <p>Setelah mewawancarai petugas, periksa bukti di tempat yang ditandai. Coba pilih baris yang menunjukkan pengguna <strong>berhasil masuk</strong>.</p>
-      <div class="tour-log">
-        <button data-tour="retry">08:10:03 WIB &nbsp; FAILED</button>
-        <button data-tour="3">08:11:12 WIB &nbsp; ACCEPTED</button>
-      </div>
-      <p role="status" id="tourFeedback">Ini contoh log latihan. Jawabanmu tidak memengaruhi skor.</p>`],
-    ['Dari temuan ke keputusan',`
-      <div class="info-strip"><strong>Tepat!</strong> ACCEPTED berarti pengguna berhasil masuk pada pukul 08.11 WIB.</div>
-      <p>Saat memeriksa bukti kasus, pilih <strong>Analisis &amp; catat temuan</strong> untuk menyimpan hasilnya di jurnal.</p>
-      <p>Buka jurnal dengan <kbd>J</kbd> untuk membandingkan bukti. Di Meja Keputusan, pilih kesimpulan dan jelaskan alasanmu.</p>
-      <p>Ketuk ikon di samping istilah seperti ${explain('hash')} untuk membaca artinya kapan saja.</p>`]
-  ];
-  const [title,body]=pages[step-1];
-  return {title,html:`<div class="tour">${body}
-    <div class="modal-actions">
-      ${step<3?'<button class="button secondary" data-tour="exit">Lewati tutorial</button>':''}
-      ${step>1?`<button class="button secondary" data-tour="${step-1}">Kembali</button>`:''}
-      ${step===3?`<button class="button primary" data-tour="${resume?'exit':'missions'}">${resume?'Kembali ke kasus':'Buka Papan misi'} →</button>`:''}
-    </div></div>`};
 }

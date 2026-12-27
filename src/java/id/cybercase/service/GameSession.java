@@ -8,7 +8,12 @@ import java.util.*;
 /** Coordinates gameplay; HTTP and persistence do not decide the rubric. */
 public final class GameSession {
   private final CaseRepository db;
+  private final DeskService desks;
   private final CaseService cases;
+  private String previous(CaseFile current) {
+    int index=cases.list().indexOf(current);
+    return index<=0 ? null : cases.list().get(index-1).getId();
+  }
   private final CaseEvaluator evaluator;
   private final InvestigationLoader loader;
   private final ReportService reports;
@@ -16,6 +21,7 @@ public final class GameSession {
   public GameSession(CaseRepository db, CaseService cases) {
     this.db = db;
     this.cases = cases;
+    this.desks = new DeskService(db,cases);
     this.evaluator = new CaseEvaluator(cases);
     this.loader = new InvestigationLoader(db, cases);
     this.reports = new ReportService(db, loader);
@@ -49,13 +55,16 @@ public final class GameSession {
               "description",
               c.getDescription(),
               "unlocked",
-              p.isUnlocked(c.getOrder()),
+              p.isUnlocked(previous(c)),
               "bestScore",
               p.getBestScores().getOrDefault(c.getId(), 0)));
     Map<String, Object> state = new LinkedHashMap<>();
     state.put("user", u);
     state.put("progress", p);
     state.put("campaign", CampaignSummary.from(cases.list(), p, db.campaignFacts(u.getId())));
+    state.put("passScore", EvaluationResult.PASS);
+    state.put("awards", db.awards(u.getId()));
+    state.put("maxXp", cases.list().size()*500);
     state.put("position", position);
     state.put("cases", missions);
     state.put("active", db.findActiveRun(u.getId()).map(run -> runView(run, u)).orElse(null));
@@ -102,6 +111,17 @@ public final class GameSession {
     view.put("findings", findings);
     view.put("notes", run.getNotes());
     view.put("interviewed", db.hasInterview(id, c.getNpc()));
+    CaseDesk desk=db.desk(id,u.getId());
+    view.put("desk",desk);
+    view.put("pins",desks.pins(run,desk));
+    var choices=new LinkedHashMap<String,Object>();
+    for(String npc:List.of("sari","raka","naya")) choices.put(npc,desks.options(run,desk,npc));
+    view.put("questions",choices);
+    view.put("actions",cases.answerKey(c.getId()).path("actions"));
+    String testimony = desk.turns.stream().filter(t -> t.npc().equals(c.getNpc()))
+        .map(t -> t.reply()).collect(java.util.stream.Collectors.joining("\n"));
+    if (testimony.isEmpty() && db.hasInterview(id, c.getNpc())) testimony = c.getNpcDialog();
+    view.put("testimony", testimony);
     return view;
   }
 
@@ -112,8 +132,8 @@ public final class GameSession {
 
   public synchronized Map<String, Object> start(Investigator u, String caseId) {
     CaseFile c = cases.get(caseId);
-    if (!progress(u).isUnlocked(c.getOrder()))
-      throw new ApiException(403, "Selesaikan kasus sebelumnya dengan skor minimal 70.");
+    if (!progress(u).isUnlocked(previous(c)))
+      throw new ApiException(403, "Selesaikan kasus sebelumnya dengan skor minimal "+EvaluationResult.PASS+".");
     return db.transaction(
         () -> {
           Optional<Run> previous = db.findActiveRun(u.getId());
@@ -165,6 +185,20 @@ public final class GameSession {
     return Map.of("dialog", c.getNpcDialog(), "state", state(u));
   }
 
+  public synchronized Map<String,Object> edit(Investigator u, long runId, int revision,
+      String npc, String question, Map<String,CaseDesk.Point> points, List<CaseDesk.Link> links) {
+    return db.transaction(() -> {
+      Run run=active(u);
+      if(run.getId()!=runId) throw new ApiException(403,"Percobaan ini tidak aktif untuk akunmu.");
+      CaseDesk desk=db.desk(runId,u.getId());
+      if(desk.revision!=revision) throw new ApiException(409,"Ada perubahan di tab lain. Muat ulang untuk melanjutkan.");
+      if(npc!=null) desks.ask(run,desk,npc,question);
+      else desks.arrange(run,desk,points,links);
+      desks.save(u,run,desk,false);
+      return state(u);
+    });
+  }
+
   public synchronized Map<String, Object> notes(Investigator u, String notes) {
     if (notes.length() > 4000) throw new ApiException(400, "Catatan maksimal 4000 karakter.");
     Run run = active(u);
@@ -179,12 +213,15 @@ public final class GameSession {
   }
 
   public synchronized Map<String, Object> submit(
-      Investigator u, Verdict verdict, String reason, Set<String> citations) {
+      Investigator u, Verdict verdict, String reason, Set<String> citations, String action, long runId, int revision) {
     if (reason.trim().length() < 30 || reason.length() > 2000)
       throw new ApiException(400, "Alasan harus 30–2000 karakter dan merujuk bukti.");
     return db.transaction(
         () -> {
           Run run = active(u);
+          if (runId!=run.getId()) throw new ApiException(409,"Periksa kembali percobaan aktif.");
+          CaseDesk desk=db.desk(runId,u.getId());
+          if(desk.revision!=revision) throw new ApiException(409,"Papan berubah. Muat ulang sebelum mengirim.");
           Investigation inv = loader.load(run, u);
           Set<String> collected = new HashSet<>();
           inv.getFindings().forEach(f -> collected.add(f.getEvidenceId()));
@@ -200,21 +237,22 @@ public final class GameSession {
           int best = before.getBestScores().getOrDefault(caseId, 0);
           int earned = Math.max(0, result.getScore() - best) * 5;
           result = result.withXpEarned(earned);
+          String appendix=desks.finish(run,desk,result,action,citations,interviewed);
+          desks.save(u,run,desk,citations.size()==inv.getCaseFile().getEvidences().size());
           db.closeRun(inv.getId(), verdict, reason, result, citations);
           db.saveBestScore(u.getId(), caseId, result.getScore());
-          reports.saveSnapshot(u, inv.getId(), result);
+          reports.saveSnapshot(u, inv.getId(), result, appendix);
           var updated = state(u);
           var campaign = (CampaignSummary) updated.get("campaign");
-          boolean firstFinish = campaign.complete() && best < 70 && result.isPassed();
-          return Map.of("result", result, "runId", inv.getId(), "state", updated,
-              "firstFinish", firstFinish);
+          boolean firstFinish = campaign.complete() && best < EvaluationResult.PASS && result.isPassed();
+          return Map.of("ending", desk.ending, "result", result, "runId", inv.getId(),
+              "state", updated, "firstFinish", firstFinish);
         });
   }
 
   public synchronized String report(Investigator u, long id) {
     return reports.generate(u, id);
   }
-
   public synchronized CampaignSummary certificate(Investigator u) {
     var summary = CampaignSummary.from(cases.list(), progress(u), db.campaignFacts(u.getId()));
     if (!summary.complete() || summary.certificate() == null)

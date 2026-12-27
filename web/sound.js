@@ -51,7 +51,7 @@ function envelope(ctx,source,bus,start,length,peak,attack,output=source){
 }
 
 class Mixer {
-  constructor(ctx,settings){
+  constructor(ctx,settings,classic=true){
     this.ctx=ctx;
     this.buses={};
     for(const channel of channels){
@@ -64,6 +64,7 @@ class Mixer {
     const samples=this.noise.getChannelData(0);
     for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
     this.office();
+    if(!classic)return;
     this.bar=0;
     this.next=ctx.currentTime+.05;
     this.schedule();
@@ -149,10 +150,10 @@ class Mixer {
     const at=this.ctx.currentTime+delay,bus=this.buses.effects;
     if(name==='dialogue'){
       // Ketukan tombol pendek dengan sedikit variasi bunyi mekanis.
-      const pitch=380+Math.random()*105;
-      this.rustle(at,3200,1250,.023,.078);
-      this.tone(bus,at+.002,pitch,.038,.039,'triangle',.002,pitch*.54);
-      this.rustle(at+.035,1760,870,.018,.032);
+      const pitch=380+Math.random()*105,level=this.softKeys?.24:1;
+      this.rustle(at,3200,1250,.023,.078*level);
+      this.tone(bus,at+.002,pitch,.038,.039*level,'triangle',.002,pitch*.54);
+      this.rustle(at+.035,1760,870,.018,.032*level);
     }else if(name==='step'){
       this.tone(bus,at,158+Math.random()*22,.12,.095,'sine',.005,65);
       this.rustle(at+.018,1050,350,.13,.075);
@@ -228,7 +229,7 @@ export class GameSound {
     try{
       if(!this.mixer){
         const ctx=new AudioContext();
-        try{this.mixer=new Mixer(ctx,this.settings);}
+        try{this.mixer=new Mixer(ctx,this.settings,this.classic??true);}
         catch(error){ctx.close();throw error;}
       }
       const ctx=this.mixer.ctx;
@@ -245,7 +246,7 @@ export class GameSound {
 
   walk(phase){
     // Langkah mengikuti ayunan kaki di kanvas, termasuk saat berjalan otomatis.
-    const stride=Math.floor(phase/Math.PI+.5);
+    const stride=Math.floor(phase/Math.PI);
     if(this.stride!==stride)this.play('step');
     this.stride=stride;
   }

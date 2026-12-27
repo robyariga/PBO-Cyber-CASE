@@ -1,23 +1,443 @@
 [
- {"id":"case-1","order":1,"title":"Login di Ujung Malam","subtitle":"01 / FORENSIK LOG","description":"Ada aktivitas pada akun Mira pukul 02.14 WIB. Apakah seseorang berhasil masuk?","briefing":"Jam kerja Mira pukul 08.00–16.00 WIB. Apa yang terjadi pada akunnya di luar jam kerja?","npc":"raka","npcDialog":"Saya Raka, admin sistem. Tidak ada pemeliharaan pada 18 Oktober pukul 02.00 WIB. Akun Mira hanya boleh digunakan dari 10.0.0.21. Alamat IP 203.0.113.45 tidak terdaftar di VPN kantor.","answer":"CONFIRMED","concepts":[["gagal","failed","brute"],["berhasil","accepted","sukses"],["ip","203.0.113.45","asing"]],"explanation":"Kompromi akun terkonfirmasi: 12 kegagalan diikuti Accepted dari IP yang sama, sesi membaca arsip, dan tidak ada izin pemeliharaan. Rekomendasi: cabut sesi, rotasi kredensial, aktifkan MFA, simpan salinan log.",
- "conceptHints":["Sebutkan 12 percobaan masuk yang gagal di log autentikasi.","Jelaskan bagaimana baris ACCEPTED menunjukkan bahwa seseorang berhasil masuk dan memulai sesi S-402.","Bandingkan IP sumber di log dengan IP perangkat yang diizinkan untuk Mira."],
- "evidences":[
-  {"id":"auth-log","type":"LOG","title":"Log autentikasi","source":"auth-gateway / salinan read-only","station":"logs","raw":"2026-10-18 02:12:01 WIB FAILED user=mira src=203.0.113.45\n02:12:06 WIB ... 11 FAILED berikutnya (total=12)\n02:14:09 WIB ACCEPTED user=mira src=203.0.113.45 session=S-402\n02:14:10 WIB MFA=not-configured","failures":12,"success":true},
-  {"id":"session-log","type":"LOG","title":"Jejak sesi S-402","source":"audit arsip / WIB","station":"network","raw":"02:14:10 WIB SESSION S-402 established src=203.0.113.45\n02:15:03 WIB READ /arsip/keuangan user=mira\n02:17:41 WIB SESSION S-402 closed\nVPN allowlist: 10.0.0.0/24","failures":0,"success":true},
-  {"id":"shift-file","type":"FILE","title":"Jadwal & izin akses","source":"jadwal-oktober.txt / baseline HR","station":"files","raw":"Jam kerja Mira: 08.00–16.00 WIB\nAlamat IP perangkat: 10.0.0.21\nPemeliharaan 18 Oktober: TIDAK ADA\nAkses jarak jauh akun mira: NONAKTIF\nSHA-256 cocok dengan salinan acuan dari HR.","hashMatches":true,"signature":"UTF-8 text"}
- ]},
- {"id":"case-2","order":2,"title":"Paket yang Tak Pulang","subtitle":"02 / FORENSIK JARINGAN","description":"PC-07 mengirim 840 MB pukul 10.44 WIB. Apakah ada cukup bukti untuk memastikan eksfiltrasi data?","briefing":"Transfer dari PC-07 terjadi pukul 10.44 WIB. Apa yang bisa dipastikan tentang tujuan dan isi transfer itu?","npc":"naya","npcDialog":"Saya Naya, analis jaringan. Tujuan transfer pukul 10.44 WIB, yaitu 198.51.100.77, tidak terdaftar untuk pencadangan. Sensor hanya merekam metadata TLS. Isi transfer tidak terekam dan sertifikatnya juga tidak menunjukkan data apa yang dikirim.","answer":"SUSPICIOUS","concepts":[["840","besar","volume"],["tujuan","198.51.100.77","terdaftar"],["payload","metadata","tls","belum"]],"explanation":"Aktivitas mencurigakan: 840 MB ke tujuan tidak terdaftar tanpa tiket izin. Metadata TLS tidak membuktikan isi file yang ditransfer. Isolasi PC-07, simpan flow dan periksa endpoint sebelum menyatakan eksfiltrasi terkonfirmasi.",
- "conceptHints":["Jelaskan mengapa transfer 840 MB dari PC-07 perlu diperiksa.","Bandingkan alamat tujuan transfer dengan daftar tujuan pencadangan resmi.","Jelaskan mengapa metadata TLS belum cukup untuk memastikan isi transfer."],
- "evidences":[
-  {"id":"net-flow","type":"NETWORK","title":"Flow outbound PC-07","source":"sensor netflow / WIB","station":"network","raw":"10:44:02 WIB src=10.0.0.7 dst=198.51.100.77:443\nbytes_sent=840000000 bytes_received=12480\nduration=186s protocol=TLS\nDestination registry: UNKNOWN\nPayload capture: NONE","bytes":840000000,"approved":false},
-  {"id":"proxy-log","type":"LOG","title":"Log proxy TLS","source":"proxy-gateway / read-only","station":"logs","raw":"10:44:02 WIB CONNECT 198.51.100.77:443 from PC-07\nTLS certificate: self-signed\nHTTP body: encrypted, unavailable\nUser identity: service-agent\nNo authentication failure recorded.","failures":0,"success":true},
-  {"id":"transfer-file","type":"FILE","title":"Registri backup & tiket","source":"backup-policy.txt / baseline IT","station":"files","raw":"Backup terjadwal: 23.00 WIB\nTujuan resmi: 192.0.2.20\nTiket transfer PC-07 pukul 10.44 WIB: TIDAK DITEMUKAN\nHash kebijakan sesuai baseline.\nTidak ada salinan payload yang tersedia.","hashMatches":true,"signature":"UTF-8 text"}
- ]},
- {"id":"case-3","order":3,"title":"Berkas Bermuka Dua","subtitle":"03 / FORENSIK FILE","description":"Sari membuka invoice.pdf.exe pukul 09.31 WIB. Apa yang terjadi setelah itu?","briefing":"Berkas tagihan yang dibuka Sari pukul 09.31 WIB tidak tampil di layar. Apakah berkas itu benar-benar dokumen PDF?","npc":"sari","npcDialog":"Saya Sari dari unit arsip. Sekitar pukul 09.31 WIB, saya mengeklik berkas tagihan dan layar langsung kosong. Windows menyembunyikan ekstensi berkasnya. Kami sudah memverifikasi salinan acuan dari vendor melalui jalur lain.","answer":"CONFIRMED","concepts":[["hash","baseline"],["exe","pe32","mz","ekstensi"],["powershell","eksekusi","process","proses"]],"explanation":"Penyamaran file dan eksekusi terkonfirmasi. Header PE32/MZ tidak sesuai dokumen PDF, hash berbeda dari baseline vendor, lalu proses menjalankan PowerShell dan menghubungi tujuan asing. Karantina endpoint, pertahankan image forensik, blok indikator dan edukasi pengguna.",
- "conceptHints":["Jelaskan arti perbedaan hash berkas dan hash acuan dari vendor.","Hubungkan ekstensi .exe dan penanda PE32/MZ dengan jenis berkas yang sebenarnya.","Gunakan pohon proses untuk menjelaskan bagaimana berkas tagihan menjalankan PowerShell."],
- "evidences":[
-  {"id":"invoice-file","type":"FILE","title":"Signature & hash invoice","source":"image disk PC-12 / salinan forensik","station":"files","raw":"Name: invoice.pdf.exe\nHeader: 4D 5A (MZ), PE32 executable\nSHA-256 aktual:\n8b2a1f0e9d4c6a7b3e5f1029384756abcdeffedcba6547382910abcdef123456\nSHA-256 baseline vendor:\n4c8d1a2b3e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef\nHash match: FALSE\nFormat berkas acuan: PDF","hashMatches":false,"signature":"PE32 / MZ"},
-  {"id":"process-log","type":"LOG","title":"Pohon proses 09.31 WIB","source":"endpoint audit / WIB","station":"logs","raw":"09:31:02 WIB explorer.exe -> invoice.pdf.exe pid=4210\n09:31:03 WIB pid=4210 -> powershell.exe -EncodedCommand [redacted]\n09:31:05 WIB powershell.exe writes %TEMP%/cache.bin\nVendor PDF viewer was NOT launched.","failures":0,"success":false},
-  {"id":"process-net","type":"NETWORK","title":"Koneksi proses turunan","source":"endpoint network audit / WIB","station":"network","raw":"09:31:06 WIB pid=4288 powershell.exe\nsrc=10.0.0.12 dst=203.0.113.90:443\nbytes_sent=220000000\nDestination registry: UNKNOWN\nParent process: invoice.pdf.exe pid=4210","bytes":220000000,"approved":false}
- ]}
+  {
+    "id": "case-1",
+    "order": 1,
+    "title": "Login di Ujung Malam",
+    "subtitle": "01 / FORENSIK LOG",
+    "description": "Ada aktivitas pada akun Mira pukul 02.14 WIB. Apakah seseorang berhasil masuk?",
+    "briefing": "Jam kerja Mira pukul 08.00–16.00 WIB. Apa yang terjadi pada akunnya di luar jam kerja?",
+    "npc": "raka",
+    "npcDialog": "Saya Raka, admin sistem. Tidak ada pemeliharaan pada 18 Oktober pukul 02.00 WIB. Akun Mira hanya boleh digunakan dari 10.0.0.21. Alamat IP 203.0.113.45 tidak terdaftar di VPN kantor.",
+    "answer": "CONFIRMED",
+    "concepts": [
+      [
+        "gagal",
+        "failed",
+        "brute",
+        "ditolak",
+        "kegagalan",
+        "penolakan"
+      ],
+      [
+        "berhasil",
+        "accepted",
+        "sukses",
+        "diterima",
+        "lolos",
+        "sesi terbuka"
+      ],
+      [
+        "ip",
+        "203.0.113.45",
+        "asing",
+        "alamat sumber",
+        "alamat luar"
+      ]
+    ],
+    "explanation": "Kompromi akun terkonfirmasi: 12 kegagalan diikuti Accepted dari IP yang sama, sesi membaca arsip, dan tidak ada izin pemeliharaan. Rekomendasi: cabut sesi, rotasi kredensial, aktifkan MFA, simpan salinan log.",
+    "conceptHints": [
+      "Sebutkan 12 percobaan masuk yang gagal di log autentikasi.",
+      "Jelaskan bagaimana baris ACCEPTED menunjukkan bahwa seseorang berhasil masuk dan memulai sesi S-402.",
+      "Bandingkan IP sumber di log dengan IP perangkat yang diizinkan untuk Mira."
+    ],
+    "evidences": [
+      {
+        "id": "auth-log",
+        "type": "LOG",
+        "title": "Log autentikasi",
+        "source": "auth-gateway / salinan read-only",
+        "station": "logs",
+        "raw": "2026-10-18 02:12:01 WIB FAILED user=mira src=203.0.113.45\n02:12:06 WIB ... 11 FAILED berikutnya (total=12)\n02:14:09 WIB ACCEPTED user=mira src=203.0.113.45 session=S-402\n02:14:10 WIB MFA=not-configured",
+        "failures": 12,
+        "success": true
+      },
+      {
+        "id": "session-log",
+        "type": "LOG",
+        "title": "Jejak sesi S-402",
+        "source": "audit arsip / WIB",
+        "station": "network",
+        "raw": "02:14:10 WIB SESSION S-402 established src=203.0.113.45\n02:15:03 WIB READ /arsip/keuangan user=mira\n02:17:41 WIB SESSION S-402 closed\nVPN allowlist: 10.0.0.0/24",
+        "failures": 0,
+        "success": true
+      },
+      {
+        "id": "shift-file",
+        "type": "FILE",
+        "title": "Jadwal & izin akses",
+        "source": "jadwal-oktober.txt / baseline HR",
+        "station": "files",
+        "raw": "Jam kerja Mira: 08.00–16.00 WIB\nAlamat IP perangkat: 10.0.0.21\nPemeliharaan 18 Oktober: TIDAK ADA\nAkses jarak jauh akun mira: NONAKTIF\nSHA-256 cocok dengan salinan acuan dari HR.",
+        "hashMatches": true,
+        "signature": "UTF-8 text"
+      }
+    ],
+    "device": "Terminal Mira",
+    "time": "02.14 WIB",
+    "hypotheses": [
+      "Pemeliharaan resmi",
+      "Sesi tanpa izin"
+    ],
+    "follow": "Kalau ada piket, nomor tiketnya tercatat. Coba cocokkan waktunya dengan jam Mira.",
+    "show": "Izin mengikuti perangkat. Bandingkan asal S-402 dengan daftar VPN, lalu lihat apa yang dibaca.",
+    "challenge": "Dua belas kegagalan bisa saja salah ketik. Tapi bagaimana dengan aktivitas sesudahnya?",
+    "actions": [
+      "Cabut sesi dan simpan log",
+      "Tutup sebagai salah ketik"
+    ],
+    "safeAction": "Cabut sesi dan simpan log",
+    "resolution": "Sesi ditutup. Mira mendapat akses baru, sementara salinan log tetap utuh.",
+    "consequence": "Akses dibiarkan terbuka. Tim pagi perlu menelusuri ulang arsip yang sempat dibaca."
+  },
+  {
+    "id": "case-2",
+    "order": 2,
+    "title": "Paket yang Tak Pulang",
+    "subtitle": "02 / FORENSIK JARINGAN",
+    "description": "PC-07 mengirim 840 MB pukul 10.44 WIB. Apakah ada cukup bukti untuk memastikan eksfiltrasi data?",
+    "briefing": "Transfer dari PC-07 terjadi pukul 10.44 WIB. Apa yang bisa dipastikan tentang tujuan dan isi transfer itu?",
+    "npc": "naya",
+    "npcDialog": "Saya Naya, analis jaringan. Tujuan transfer pukul 10.44 WIB, yaitu 198.51.100.77, tidak terdaftar untuk pencadangan. Sensor hanya merekam metadata TLS. Isi transfer tidak terekam dan sertifikatnya juga tidak menunjukkan data apa yang dikirim.",
+    "answer": "SUSPICIOUS",
+    "concepts": [
+      [
+        "840",
+        "besar",
+        "volume"
+      ],
+      [
+        "tujuan",
+        "198.51.100.77",
+        "terdaftar"
+      ],
+      [
+        "payload",
+        "metadata",
+        "tls",
+        "isi transfer",
+        "isi paket",
+        "terenkripsi"
+      ]
+    ],
+    "explanation": "Aktivitas mencurigakan: 840 MB ke tujuan tidak terdaftar tanpa tiket izin. Metadata TLS tidak membuktikan isi file yang ditransfer. Isolasi PC-07, simpan flow dan periksa endpoint sebelum menyatakan eksfiltrasi terkonfirmasi.",
+    "conceptHints": [
+      "Jelaskan mengapa transfer 840 MB dari PC-07 perlu diperiksa.",
+      "Bandingkan alamat tujuan transfer dengan daftar tujuan pencadangan resmi.",
+      "Jelaskan mengapa metadata TLS belum cukup untuk memastikan isi transfer."
+    ],
+    "evidences": [
+      {
+        "id": "net-flow",
+        "type": "NETWORK",
+        "title": "Flow outbound PC-07",
+        "source": "sensor netflow / WIB",
+        "station": "network",
+        "raw": "10:44:02 WIB src=10.0.0.7 dst=198.51.100.77:443\nbytes_sent=840000000 bytes_received=12480\nduration=186s protocol=TLS\nDestination registry: UNKNOWN\nPayload capture: NONE",
+        "bytes": 840000000,
+        "approved": false
+      },
+      {
+        "id": "proxy-log",
+        "type": "LOG",
+        "title": "Log proxy TLS",
+        "source": "proxy-gateway / read-only",
+        "station": "logs",
+        "raw": "10:44:02 WIB CONNECT 198.51.100.77:443 from PC-07\nTLS certificate: self-signed\nHTTP body: encrypted, unavailable\nUser identity: service-agent\nNo authentication failure recorded.",
+        "failures": 0,
+        "success": true
+      },
+      {
+        "id": "transfer-file",
+        "type": "FILE",
+        "title": "Registri backup & tiket",
+        "source": "backup-policy.txt / baseline IT",
+        "station": "files",
+        "raw": "Backup terjadwal: 23.00 WIB\nTujuan resmi: 192.0.2.20\nTiket transfer PC-07 pukul 10.44 WIB: TIDAK DITEMUKAN\nHash kebijakan sesuai baseline.\nTidak ada salinan payload yang tersedia.",
+        "hashMatches": true,
+        "signature": "UTF-8 text"
+      }
+    ],
+    "device": "PC-07",
+    "time": "10.44 WIB",
+    "hypotheses": [
+      "Pencadangan rutin",
+      "Transfer tak berizin"
+    ],
+    "follow": "Aku biasanya cek dua hal dulu. Ke mana paketnya pergi dan jam berapa jadwalnya?",
+    "show": "Bagiku alamat itu seperti tujuan amplop. Apa sensor juga merekam isi suratnya?",
+    "challenge": "Kalau kamu yakin ini pencadangan, tunjukkan tiketnya. Kalau yakin data bocor, tunjukkan isinya.",
+    "actions": [
+      "Umumkan kebocoran",
+      "Amankan flow dan periksa PC"
+    ],
+    "safeAction": "Amankan flow dan periksa PC",
+    "resolution": "Tim memeriksa PC-07 tanpa mengumumkan isi transfer yang belum diketahui.",
+    "consequence": "Pengumuman mendahului bukti. Tim harus mengoreksi pemberitahuan kepada staf."
+  },
+  {
+    "id": "case-3",
+    "order": 3,
+    "title": "Berkas Bermuka Dua",
+    "subtitle": "03 / FORENSIK FILE",
+    "description": "Sari membuka invoice.pdf.exe pukul 09.31 WIB. Apa yang terjadi setelah itu?",
+    "briefing": "Berkas tagihan yang dibuka Sari pukul 09.31 WIB tidak tampil di layar. Apakah berkas itu benar-benar dokumen PDF?",
+    "npc": "sari",
+    "npcDialog": "Saya Sari dari unit arsip. Sekitar pukul 09.31 WIB, saya mengeklik berkas tagihan dan layar langsung kosong. Windows menyembunyikan ekstensi berkasnya. Kami sudah memverifikasi salinan acuan dari vendor melalui jalur lain.",
+    "answer": "CONFIRMED",
+    "concepts": [
+      [
+        "hash",
+        "baseline",
+        "sidik jari",
+        "acuan",
+        "checksum"
+      ],
+      [
+        "exe",
+        "pe32",
+        "mz",
+        "ekstensi",
+        "program",
+        "penanda format"
+      ],
+      [
+        "powershell",
+        "eksekusi",
+        "process",
+        "proses",
+        "menjalankan",
+        "dijalankan"
+      ]
+    ],
+    "explanation": "Penyamaran file dan eksekusi terkonfirmasi. Header PE32/MZ tidak sesuai dokumen PDF, hash berbeda dari baseline vendor, lalu proses menjalankan PowerShell dan menghubungi tujuan asing. Karantina endpoint, pertahankan image forensik, blok indikator dan edukasi pengguna.",
+    "conceptHints": [
+      "Jelaskan arti perbedaan hash berkas dan hash acuan dari vendor.",
+      "Hubungkan ekstensi .exe dan penanda PE32/MZ dengan jenis berkas yang sebenarnya.",
+      "Gunakan pohon proses untuk menjelaskan bagaimana berkas tagihan menjalankan PowerShell."
+    ],
+    "evidences": [
+      {
+        "id": "invoice-file",
+        "type": "FILE",
+        "title": "Signature & hash invoice",
+        "source": "image disk PC-12 / salinan forensik",
+        "station": "files",
+        "raw": "Name: invoice.pdf.exe\nHeader: 4D 5A (MZ), PE32 executable\nSHA-256 aktual:\n8b2a1f0e9d4c6a7b3e5f1029384756abcdeffedcba6547382910abcdef123456\nSHA-256 baseline vendor:\n4c8d1a2b3e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef\nHash match: FALSE\nFormat berkas acuan: PDF",
+        "hashMatches": false,
+        "signature": "PE32 / MZ"
+      },
+      {
+        "id": "process-log",
+        "type": "LOG",
+        "title": "Pohon proses 09.31 WIB",
+        "source": "endpoint audit / WIB",
+        "station": "logs",
+        "raw": "09:31:02 WIB explorer.exe -> invoice.pdf.exe pid=4210\n09:31:03 WIB pid=4210 -> powershell.exe -EncodedCommand [redacted]\n09:31:05 WIB powershell.exe writes %TEMP%/cache.bin\nVendor PDF viewer was NOT launched.",
+        "failures": 0,
+        "success": false
+      },
+      {
+        "id": "process-net",
+        "type": "NETWORK",
+        "title": "Koneksi proses turunan",
+        "source": "endpoint network audit / WIB",
+        "station": "network",
+        "raw": "09:31:06 WIB pid=4288 powershell.exe\nsrc=10.0.0.12 dst=203.0.113.90:443\nbytes_sent=220000000\nDestination registry: UNKNOWN\nParent process: invoice.pdf.exe pid=4210",
+        "bytes": 220000000,
+        "approved": false
+      }
+    ],
+    "device": "PC-12",
+    "time": "09.31 WIB",
+    "hypotheses": [
+      "PDF rusak",
+      "Program menyamar"
+    ],
+    "follow": "Saya ingat ikon dokumennya, tapi tidak pernah melihat halaman pertama. Cek berkas yang benar-benar terbuka.",
+    "show": "Vendor menyimpan salinan pembanding. Apakah penandanya cocok dengan yang Anda temukan?",
+    "challenge": "Kalau cuma PDF rusak, kenapa tercatat proses lain satu detik kemudian?",
+    "actions": [
+      "Pisahkan PC dan simpan salinan",
+      "Kembalikan ke meja Sari"
+    ],
+    "safeAction": "Pisahkan PC dan simpan salinan",
+    "resolution": "PC dipisahkan untuk pemeriksaan. Sari melanjutkan pekerjaan dengan salinan bersih.",
+    "consequence": "Perangkat dipakai lagi sebelum diperiksa. Jejak sementara berisiko tertimpa."
+  },
+  {
+    "id": "arsip",
+    "order": 4,
+    "title": "Kunci Setelah Jam Pulang",
+    "subtitle": "04 / HAK AKSES",
+    "description": "Pukul 19.12 WIB, printer ruang arsip memuntahkan daftar gaji. Lembur resmi, atau izin yang dipakai di luar batas?",
+    "briefing": "Tentukan apakah ekspor daftar gaji diizinkan. Pisahkan tindakan akun dari identitas orang yang memegang kartu.",
+    "npc": "sari",
+    "npcDialog": "Pukul 18.41 WIB, saya menitipkan kartu K-8 ke loket. Map yang harus dicetak malam ini berwarna biru. Daftar gaji? Biasanya itu disegel merah.",
+    "answer": "CONFIRMED",
+    "concepts": [
+      [
+        "k-8",
+        "kartu",
+        "loket"
+      ],
+      [
+        "ekspor",
+        "export",
+        "gaji",
+        "payroll"
+      ],
+      [
+        "izin",
+        "batas",
+        "tiket",
+        "lewat",
+        "kedaluwarsa"
+      ]
+    ],
+    "conceptHints": [
+      "Telusuri kartu K-8 sampai ke sesi terminal.",
+      "Sebutkan objek yang diekspor.",
+      "Cocokkan lingkup dan batas waktu izin dengan jejak terminal."
+    ],
+    "explanation": "Kartu K-8 membuka sesi A17. Ekspor gaji pukul 19.12 di luar izin pindai katalog yang berakhir 19.00. Tiket lembur tim lain tidak memperluas izin kartu. Identitas operator masih perlu dipastikan.",
+    "evidences": [
+      {
+        "id": "gate",
+        "type": "LOG",
+        "title": "Kartu di loket",
+        "source": "Pembaca pintu A / WIB",
+        "station": "logs",
+        "raw": "18:41 K-8 • dititipkan di loket\n18:52 K-8 • masuk ruang cetak\n18:54 K-8 • terminal AR-2 • sesi A17\n19:18 K-8 • keluar",
+        "success": false,
+        "failures": 0
+      },
+      {
+        "id": "spool",
+        "type": "LOG",
+        "title": "Antrean cetak AR-2",
+        "source": "Salinan audit spool / WIB",
+        "station": "network",
+        "raw": "18:55 AR-2 A17 PREVIEW katalog-biru\n19:12:00 WIB AR-2 A17 EXPORT gaji.csv • selesai\n19:13 AR-2 A17 PRINT gaji.csv • 4 lembar\n19:16 AR-2 A17 CLOSE",
+        "success": false,
+        "failures": 0
+      },
+      {
+        "id": "permit",
+        "type": "FILE",
+        "title": "Dua izin lembur",
+        "source": "Buku izin • arsip teks terverifikasi",
+        "station": "files",
+        "raw": "Izin 271 • K-8 • AR-2\n18:30–19:00 • hanya pindai katalog-biru\nIzin 272 • K-9 • AR-3\n18:00–20:00 • cetak daftar gaji",
+        "hashMatches": true,
+        "signature": "UTF-8 text"
+      }
+    ],
+    "device": "AR-2",
+    "time": "19.12 WIB",
+    "hypotheses": [
+      "Lembur sah",
+      "Izin dilampaui"
+    ],
+    "follow": "Ada dua surat lembur di map. Tolong lihat tanda pengenalnya. Saya hampir menukar keduanya tadi.",
+    "show": "Lihat nomor sesinya, lalu ikuti sampai perintah cetak. Kartu titipan bisa berpindah tangan.",
+    "challenge": "Sama-sama lembur, benar. Tetapi apakah kedua surat menyebut terminal dan jenis arsip yang sama?",
+    "actions": [
+      "Tuduh pemilik kartu",
+      "Bekukan K-8 dan segel cetakan"
+    ],
+    "safeAction": "Bekukan K-8 dan segel cetakan",
+    "resolution": "Empat lembar disegel. K-8 dibekukan, dan catatan serah terima disimpan untuk mengidentifikasi operator.",
+    "consequence": "Pemilik kartu dibebastugaskan tanpa bukti siapa yang memegangnya. Cetakan belum diamankan."
+  },
+  {
+    "id": "halte",
+    "order": 5,
+    "title": "Empat Menit di Halte",
+    "subtitle": "05 / REKONSTRUKSI",
+    "description": "Pemindai kuning hilang dari tas kurir. Pesan terakhir masuk setelah bus berangkat pukul 05.40 WIB. Masih adakah yang memakainya?",
+    "briefing": "Uji dugaan pemakaian pemindai P-6 setelah pukul 05.40. Jam perangkat dan waktu terima server bisa berbeda.",
+    "npc": "naya",
+    "npcDialog": "Aku melihat satu titik menyala pukul 05.47 WIB, sesudah bus pergi. Tapi di halte itu, hujan sedikit saja bikin kiriman menumpuk. Jam di layar siapa yang kamu lihat?",
+    "answer": "INSUFFICIENT_EVIDENCE",
+    "concepts": [
+      [
+        "jam",
+        "lambat",
+        "selisih",
+        "koreksi",
+        "empat menit",
+        "4 menit"
+      ],
+      [
+        "antrean",
+        "antrian",
+        "tertunda",
+        "buffer",
+        "diterima",
+        "kirim ulang"
+      ],
+      [
+        "05.39",
+        "05:39",
+        "sebelum",
+        "belum cukup",
+        "tidak cukup",
+        "tak cukup"
+      ]
+    ],
+    "conceptHints": [
+      "Hitung selisih jam pemindai dengan jam acuan.",
+      "Bedakan waktu antrean lokal dan penerimaan server.",
+      "Bandingkan waktu pemindaian yang sudah dikoreksi dengan keberangkatan bus."
+    ],
+    "explanation": "P-6 tertinggal empat menit. Pindai 05.35 berarti 05.39 WIB. Paket Q22 baru diterima pukul 05.47 dari antrean. Belum ada bukti pemakaian setelah 05.40 maupun bukti siapa yang membawa alat.",
+    "evidences": [
+      {
+        "id": "scan",
+        "type": "LOG",
+        "title": "Memori pemindai P-6",
+        "source": "Salinan lokal • jam perangkat",
+        "station": "logs",
+        "raw": "05:32 P-6 Q21 • pindai halte utara\n05:35 P-6 Q22 • pindai label kuning\n05:35 P-6 Q22 • QUEUED offline\n05:36 P-6 • layar terkunci",
+        "success": false,
+        "failures": 0
+      },
+      {
+        "id": "queue",
+        "type": "LOG",
+        "title": "Pesan yang terlambat",
+        "source": "Gerbang sinkronisasi • WIB",
+        "station": "network",
+        "raw": "05:36 P-6 Q21 • diterima\n05:37 halte utara • sinyal hilang\n05:47 P-6 Q22 • RETRY antrean diterima\n05:48 P-6 • baterai habis",
+        "success": false,
+        "failures": 0
+      },
+      {
+        "id": "clock",
+        "type": "FILE",
+        "title": "Jam acuan & jadwal",
+        "source": "Catatan teknisi dan operator bus • salinan teks",
+        "station": "files",
+        "raw": "05:30 WIB • jam halte tersinkron\n05:30 WIB = 05:26 pada P-6 • selisih tetap\n05:40:00 WIB • bus berangkat\n05:43 WIB • alat dilaporkan hilang",
+        "hashMatches": true,
+        "signature": "UTF-8 text"
+      }
+    ],
+    "device": "Pemindai P-6",
+    "time": "05.40 WIB",
+    "hypotheses": [
+      "Antrean lama",
+      "Pemakaian baru"
+    ],
+    "follow": "Kurir lihat jam halte. Server pakai WIB. Pemindai? Itu yang ingin kucek dulu.",
+    "show": "Nomor Q22 itu seperti nomor resi. Cocokkan saat dibuat dan saat diterima.",
+    "challenge": "Kalau itu pemakaian baru, kenapa nomor pesannya sama dengan yang sudah menunggu saat sinyal hilang?",
+    "actions": [
+      "Amankan akun dan cari alat",
+      "Laporkan kurir sebagai pelaku"
+    ],
+    "safeAction": "Amankan akun dan cari alat",
+    "resolution": "Pencarian dilanjutkan ke halte sambil mengunci akses alat. Kurir membantu menelusuri rute tanpa tuduhan prematur.",
+    "consequence": "Kurir dituduh berdasarkan waktu terima. Tim kehilangan waktu pencarian karena harus memeriksa ulang jam alat."
+  }
 ]

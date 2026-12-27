@@ -5,6 +5,7 @@ import database.JDBC;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import id.cybercase.domain.EvaluationResult;
 import id.cybercase.domain.Finding;
+import id.cybercase.domain.CaseDesk;
 import id.cybercase.domain.Investigator;
 import id.cybercase.domain.Verdict;
 import java.io.IOException;
@@ -41,8 +42,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
     transaction(() -> {
       for (JsonNode content : Json.read(resource("/database/seed.json"))) {
         update(
-            "INSERT INTO cases(id,sort_order,content_json) VALUES(?,?,?)"
-                + " ON DUPLICATE KEY UPDATE id=id",
+            resource("/database/insert-case.sql"),
             content.path("id").asText(),
             content.path("order").asInt(),
             content.toString());
@@ -294,10 +294,35 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  public CaseDesk desk(long runId, long userId) {
+    return query("SELECT JSON_EXTRACT(feedback_json,'$.desk') FROM investigations WHERE id=? AND user_id=?",
+        row -> row.getString(1)==null ? new CaseDesk() :
+            Json.MAPPER.convertValue(Json.read(row.getString(1)), CaseDesk.class),runId,userId)
+        .stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Percobaan tidak tersedia."));
+  }
+
+  @Override
+  public Set<String> awards(long userId) {
+    var all=new java.util.LinkedHashSet<String>();
+    for(String value:query("SELECT JSON_EXTRACT(feedback_json,'$.desk.awards') FROM investigations"
+        +" WHERE user_id=? AND feedback_json IS NOT NULL", row -> row.getString(1), userId))
+      if(value!=null) for(JsonNode item:Json.read(value)) all.add(item.asText());
+    return all;
+  }
+
+  @Override
+  public void saveDesk(long runId, long userId, CaseDesk desk) {
+    int changed=update("UPDATE investigations SET feedback_json=JSON_SET(COALESCE(feedback_json,'{}'),"
+        +"'$.desk',JSON_EXTRACT(?,'$')) WHERE id=? AND user_id=? AND status='ACTIVE'",
+        Json.write(desk),runId,userId);
+    if(changed!=1) throw new IllegalStateException("Percobaan sudah ditutup.");
+  }
+
+  @Override
   public void closeRun(
       long runId, Verdict verdict, String reason, EvaluationResult result, Set<String> citations) {
     update(
-        "UPDATE investigations SET status='CLOSED',verdict=?,reason=?,score=?,feedback_json=?,"
+        "UPDATE investigations SET status='CLOSED',verdict=?,reason=?,score=?,feedback_json=JSON_MERGE_PATCH(COALESCE(feedback_json,'{}'),?),"
             + "citations_json=?,completed_at=UTC_TIMESTAMP() WHERE id=?",
         verdict.name(),
         reason,

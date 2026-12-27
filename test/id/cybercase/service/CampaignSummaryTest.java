@@ -21,7 +21,7 @@ public class CampaignSummaryTest {
       for (var row : Json.read(new String(stream.readAllBytes(), StandardCharsets.UTF_8)))
         rows.add(row.toString());
     }
-    cases = new CaseService(rows).list();
+    cases = new CaseService(rows).list().subList(0, 3);
   }
 
   private CampaignSummary summary(int last, List<CampaignFact> facts) {
@@ -42,7 +42,7 @@ public class CampaignSummaryTest {
   @Test
   public void allGradeBoundaries() {
     assertEquals(List.of("Baik","Baik","Sangat Baik","Sangat Baik","Istimewa","Istimewa","Sempurna"),
-        List.of(210,239,240,269,270,299,300).stream().map(CampaignSummary::grade).toList());
+        List.of(210,239,240,269,270,299,300).stream().map(n -> CampaignSummary.grade(n, 3)).toList());
   }
 
   @Test
@@ -89,5 +89,10 @@ public class CampaignSummaryTest {
     assertTrue(skills.get(3).tip().startsWith("Kasus 2:"));
     assertTrue(skills.get(4).tip().startsWith("Kasus 3:"));
     assertEquals("",skills.get(5).tip());
+  }
+
+  @Test public void fiveCaseGradeBoundaries() {
+    assertEquals(List.of("Baik","Sangat Baik","Istimewa","Istimewa","Sempurna"),
+        List.of(399,400,450,499,500).stream().map(n -> CampaignSummary.grade(n, 5)).toList());
   }
 }

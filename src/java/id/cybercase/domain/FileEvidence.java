@@ -110,6 +110,10 @@ public final class FileEvidence extends Evidence {
 
   @Override
   public List<Finding> analyze() {
+    if (getId().equals("permit")) return List.of(finding("Cakupan izin",Severity.LOW,
+        "Kedua surat berlaku untuk kartu dan terminal berbeda. Cocokkan tiap operasi dengan batas waktunya."));
+    if (getId().equals("clock")) return List.of(finding("Kalibrasi",Severity.LOW,
+        "Gunakan selisih dua jam pada satu saat yang sama sebelum menyusun urutan peristiwa."));
     String type = signatureType();
     boolean executable = extension != null && EXECUTABLE.contains(extension);
     boolean mismatch = extension != null && !extension.isEmpty() && !type.isEmpty() && !type.equals(extension);

@@ -103,12 +103,40 @@ export function paintOffice25D(c){
  // Low contrast ambient lighting, painted beneath actors.
  glow(c,191,292,76,'#ffe0a515');glow(c,540,255,95,'#79dbe50e');glow(c,929,255,95,'#76d1ff10');
 }
+// Setiap kolom memuat pose utuh. Titik pijak tetap di lantai walaupun tinggi pose berubah.
+const frames=[
+ [[116,35,162,346],[404,35,161,349],[691,33,161,342],[978,36,161,348]],
+ [[119,439,156,350],[405,439,166,350],[691,435,157,354],[980,439,177,347]],
+ [[117,846,160,360],[401,847,164,359],[692,847,160,346],[979,847,160,359]]
+];
+export function gait(p){
+ const row=p.dir===3?2:p.dir===0?0:1;
+ const tick=p.moving&&!p.reduced?Math.floor(p.step*3/Math.PI)%6:0;
+ const col=(row===1?[1,2,0,3,0,2]:[1,2,0,3,2,0])[tick];
+ // Pada tampak depan kedua ayunan memakai kaki berlawanan.
+ const flip=row===1?p.dir===1:row===0?tick===3||tick===4:tick===4;
+ return {rect:frames[row][p.moving&&!p.reduced?col:0],flip,row};
+}
+function drawInvestigator(c,x,y,p){
+ const {rect:[sx,sy,sw,sh],flip,row}=gait(p);
+ const h=105, w=sw*(h/[346,350,358][row])*1.06;
+ const lift=p.reduced?0:p.moving?Math.abs(Math.sin(p.step))*2.6:p.idle||0;
+ c.save();
+ c.fillStyle='#090e21a3';c.beginPath();
+ c.ellipse(x,y+1,17+(p.moving?2:0),5,0,0,Math.PI*2);c.fill();
+ c.translate(x,y-lift);
+ if(flip)c.scale(-1,1);
+ c.imageSmoothingEnabled=true;
+ c.drawImage(p.walkSheet,sx,sy,sw,sh,-w/2,-h,w,h);
+ c.restore();
+}
 export function drawCharacter25D(c,x,y,p){
+ if(p.player&&p.walkSheet?.naturalWidth===1254)return drawInvestigator(c,x,y,p);
  const sheet=p.sprites;
  if(sheet&&sheet.complete&&sheet.naturalWidth===2172&&sheet.naturalHeight===724){
   const boxes=[[160,81,272,592],[690,91,258,585],[1204,102,270,574],[1729,89,312,588]];
-  const [sx,sy,sw,sh]=boxes[p.sprite||0],height=92,width=height*sw/sh;
-  const bob=p.moving?Math.sin(p.step*2)*1.7:0;
+  const [sx,sy,sw,sh]=boxes[p.sprite||0],height=p.player?108:103,width=height*sw/sh*1.09;
+  const bob=p.moving?Math.sin(p.step*2)*1.7:p.idle||0;
   c.save();c.fillStyle='#10152a99';c.beginPath();c.ellipse(x,y+3,16,6,0,0,Math.PI*2);c.fill();
   c.translate(x,y+bob);if(p.dir===1)c.scale(-1,1);
   c.imageSmoothingEnabled=true;c.drawImage(sheet,sx,sy,sw,sh,-width/2,-height,width,height);c.restore();return;

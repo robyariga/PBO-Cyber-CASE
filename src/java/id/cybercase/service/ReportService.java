@@ -46,8 +46,8 @@ public final class ReportService {
         + report.substring(end);
   }
 
-  void saveSnapshot(Investigator investigator, long runId, EvaluationResult result) {
-    repository.saveReport(runId, generate(investigator, runId) + evaluationText(result));
+  void saveSnapshot(Investigator investigator, long runId, EvaluationResult result, String appendix) {
+    repository.saveReport(runId, generate(investigator, runId) + evaluationText(result) + appendix);
   }
 
   static String evaluationText(EvaluationResult result) {

@@ -22,8 +22,11 @@ public final class CaseEvaluator {
     boolean correct = verdict.name().equals(key.path("answer").asText());
     Set<String> collected = new HashSet<>();
     inv.getFindings().forEach(f -> collected.add(f.getEvidenceId()));
-    int analysis = collected.size() * 10;
-    int cited = (int) citations.stream().filter(collected::contains).count() * 5;
+    int count = Math.max(1, inv.getCaseFile().getEvidences().size());
+    // Latihan lama tanpa konsep tetap memakai bobot per temuan.
+    int analysis = key.has("concepts") ? 30 * collected.size() / count : Math.min(30,10*collected.size());
+    int references = (int) citations.stream().filter(collected::contains).count();
+    int cited = key.has("concepts") ? references * 15 / count : Math.min(15,5*references);
     List<String> missing = new ArrayList<>(), unquoted = new ArrayList<>();
     for (Evidence item : inv.getCaseFile().getEvidences()) {
       if (!collected.contains(item.getId())) missing.add("“" + item.getTitle() + "”");
@@ -37,7 +40,7 @@ public final class CaseEvaluator {
       JsonNode group = groups.path(i);
       boolean found = false;
       for (JsonNode word : group) {
-        if (normalized.contains(word.asText())) {
+        if (affirmed(normalized, word.asText())) {
           found = true;
           break;
         }
@@ -67,7 +70,21 @@ public final class CaseEvaluator {
             "Kamu memilih “" + verdictLabel(verdict.name()) + "”. Bukti mendukung keputusan “"
                 + verdictLabel(key.path("answer").asText()) + "”. "
                 + "Bandingkan apa yang sudah terbukti dengan apa yang masih berupa dugaan."),
-        new Criterion("Kelengkapan alasan", concepts * 5, 15, hints.isEmpty() ? "" : rationaleTip)));
+        new Criterion("Kelengkapan alasan", concepts * 15 / Math.max(1,groups.size()), 15, hints.isEmpty() ? "" : rationaleTip)));
+  }
+
+  // Batas kata mencegah "ip" di dalam "arsip". Negasi berlaku di klausa terdekat.
+  static boolean affirmed(String text, String term) {
+    var match = java.util.regex.Pattern.compile("(?U)(?<!\\w)"+java.util.regex.Pattern.quote(term)+"(?!\\w)").matcher(text);
+    while (match.find()) {
+      String before = text.substring(0,match.start()).stripTrailing();
+      if (before.matches("(?s).*\\b(tidak|tak|bukan|belum|tanpa|nihil)(?:\\s+(?:ada|pernah|terjadi|bukti|terbukti|yang|login|masuk|sama|sekali|tercatat)){0,4}$"))
+        continue;
+      String after = text.substring(match.end()).stripLeading();
+      if (after.matches("(?s)^(tidak terjadi|tidak ada|tidak ditemukan|hanya dugaan|tidak terbukti)\\b.*")) continue;
+      return true;
+    }
+    return false;
   }
 
   private static String verdictLabel(String verdict) {
