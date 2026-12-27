@@ -1,6 +1,15 @@
+import { paintExpandedOffice } from './floor.js?v=office5';
 import { paintOffice25D, drawCharacter25D } from './visuals25.js?v=gerak5';
 
-import { W, H, spawn, canStand, findRoute, restorePosition, slide } from './navigation.js?v=office4';
+import {
+  W,
+  H,
+  spawn,
+  canStand,
+  findRoute,
+  restorePosition,
+  slide,
+} from './navigation.js?v=office5';
 import {
   OBJECTS,
   INTERACTION_RADIUS,
@@ -8,7 +17,7 @@ import {
   LOUNGE_TOP,
   interactionDistance,
   hit,
-} from './office.js?v=office4';
+} from './office.js?v=office5';
 export { OBJECTS };
 
 const staff = OBJECTS.filter((o) => o.kind === 'npc').map((o) => ({
@@ -37,18 +46,20 @@ export class World {
     this.time = 0;
     this.background = document.createElement('canvas');
     this.canvas.width = this.background.width = 1672;
-    this.canvas.height = this.background.height = 941;
+    this.canvas.height = this.background.height = 1176;
     for (const ctx of [this.ctx, this.background.getContext('2d')])
-      ctx.setTransform(1672 / W, 0, 0, 941 / H, 0, 0);
+      ctx.setTransform(1672 / W, 0, 0, 1176 / H, 0, 0);
     paintOffice25D(this.background.getContext('2d'));
     this.officeArt = new Image();
     this.officeArt.onload = () => {
       const ctx = this.background.getContext('2d');
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(this.officeArt, 0, 0, W, H);
+      paintExpandedOffice(ctx, this.officeArt);
     };
     this.officeArt.onerror = () =>
-      this.callbacks.toast('Gambar kantor tidak dapat dimuat. Periksa file game lalu jalankan ulang.');
+      this.callbacks.toast(
+        'Gambar kantor tidak dapat dimuat. Periksa file game lalu jalankan ulang.'
+      );
     this.officeArt.src = new URL('office-25d.png', import.meta.url).href;
     this.walkSheet = new Image();
     this.walkSheet.src = new URL('langkah.png', import.meta.url).href;
@@ -327,7 +338,7 @@ export class World {
       mask = this.logsMask ??= new Path2D(
         'M71 349 L78 342 H92 L94 316 L117 293 L140 304 L143 322 H148 V300 L229 292 L315 299 V345 H323 V312 L382 306 V347 L403 335 L429 349 V366 H71 Z'
       );
-    } else if (y >= 440 && y < 538 && x >= 55 && x < 499) {
+    } else if (y >= 536 && y < 634 && x >= 55 && x < 499) {
       mask = this.filesMask ??= new Path2D(
         'M85 548 V518 H138 V480 L228 469 L325 476 V520 L355 510 L340 490 L344 474 L367 463 L400 486 V543 H414 V497 H470 V548 Z'
       );
@@ -335,7 +346,7 @@ export class World {
       mask = this.networkMask ??= new Path2D(
         'M594 365 V337 H607 V310 H648 V337 H656 V291 L741 299 L743 299 L820 315 V338 H830 L837 365 Z'
       );
-    } else if (y >= 432 && y < LOUNGE_TOP && x >= 790 && x <= 1030) {
+    } else if (y >= 560 && y < LOUNGE_TOP && x >= 790 && x <= 1030) {
       // Siluet sandaran kiri, tanaman di atas meja, dan sandaran kanan pada gambar kantor.
       mask = this.loungeMask ??= new Path2D(`
     M844 510 L840 457 Q852 446 879 443 Q891 443 892 452 L894 481
@@ -344,7 +355,11 @@ export class World {
     L949 452 Q951 443 960 445 Q980 448 995 461 L1004 464 L1002 510 Z`);
     } else return;
     c.save();
+    // Geser siluet bersama perabot saat menggambar pemain di belakangnya.
+    const offset = mask === this.filesMask ? 96 : mask === this.loungeMask ? 128 : 0;
+    c.translate(0, offset);
     c.clip(mask);
+    c.translate(0, -offset);
     c.drawImage(this.background, 0, 0, W, H);
     c.restore();
   }
@@ -394,7 +409,7 @@ export class World {
     for (const [id, x, y] of [
       ['logs', 301, 350],
       ['network', 809, 367],
-      ['files', 311, 540],
+      ['files', 311, 636],
     ]) {
       if (!this.modules?.has(id)) continue;
       c.save();
@@ -420,7 +435,7 @@ export class World {
     this.drawForeground(c);
     const near = this.enabled && !this.callbacks.blocked() ? this.nearest() : null;
     for (const o of OBJECTS) {
-      if (this.hover?.id === o.id || (near?.id === o.id && !this.hover)) {
+      if (near?.id === o.id || (!near && this.hover?.id === o.id)) {
         const [x, y, w, h] = o.kind === 'npc' ? [o.x - 26, o.y - 96, 52, 100] : o.box;
         const size = Math.min(w * 0.25, 16);
         c.save();
@@ -442,7 +457,9 @@ export class World {
       }
     }
     if (!this.path.length && !this.callbacks.blocked()) {
-      const dock = this.hover?.front ? this.hover : OBJECTS.find((o) => o.id === this.quest && o.front);
+      const dock = this.hover?.front
+        ? this.hover
+        : OBJECTS.find((o) => o.id === this.quest && o.front);
       if (dock && dock !== near) {
         c.save();
         c.translate(dock.x, dock.y);
@@ -490,7 +507,7 @@ export class World {
       for (const [x, y, r, color] of [
         [195, 333, 85, '#16ccff19'],
         [711, 334, 92, '#41dfff15'],
-        [278, 500, 86, '#33ddff16'],
+        [278, 596, 86, '#33ddff16'],
         [488, 204, 55, '#ff9a3420'],
       ]) {
         c.globalAlpha = 0.75 + 0.23 * Math.sin(this.time * 2 + x);

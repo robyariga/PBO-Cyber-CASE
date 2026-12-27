@@ -81,13 +81,13 @@ for (const [id, positions, chairs] of [
 test('Clicking the current marker selects its destination, including the NPC above the desk', () => {
   const { world } = office(500, 550);
   for (const [id, x, y] of [
-    ['board', 825, 91],
+    ['board', 816, 128],
     ['raka', 368, 193],
     ['sari', 535, 368],
     ['naya', 944, 283],
     ['logs', 225, 286],
     ['network', 715, 283],
-    ['files', 245, 466],
+    ['files', 245, 559],
     ['report', 570, 161],
   ]) {
     world.quest = id;
@@ -105,7 +105,7 @@ test('Nearby colleagues, other desks and empty floor keep their own interactions
     [368, 316, 'raka'],
     [896, 390, 'naya'],
     [535, 500, 'sari'],
-    [344, 504, 'files'],
+    [344, 788, 'files'],
     [570, 335, 'report'],
     [816, 304, 'board'],
   ]) {
@@ -200,15 +200,18 @@ test('Automatic walking between the mission board and decision desk uses the ais
 
 test('The lower aisle stays open but the lounge chairs and table stop downward movement', () => {
   for (const x of [860, 920, 960]) {
-    const { world } = office(x, 432);
+    const { world } = office(x, 524);
     world.keys.add('s');
     for (let i = 0; i < 60; i++) world.tick(1 / 60);
-    assert.ok(Math.abs(world.player.y - (x === 920 ? 486 : 460)) < 3, `Walked into furniture at ${x}`);
-    assert.equal(world.free(x, 500), false);
-    assert.equal(world.free(x, 560), false);
-    world.setPosition(x, 505);
+    assert.ok(
+      Math.abs(world.player.y - (x === 920 ? 614 : 588)) < 3,
+      `Walked into furniture at ${x}`
+    );
+    assert.equal(world.free(x, 628), false);
+    assert.equal(world.free(x, 688), false);
+    world.setPosition(x, 633);
     assert.ok(world.free(world.player.x, world.player.y));
-    assert.ok(world.player.y <= 486);
+    assert.ok(world.player.y <= 614);
   }
 });
 
@@ -250,7 +253,7 @@ for (const [id, pts] of Object.entries({
   logs: [
     [440, 390],
     [180, 282],
-    [227, 496],
+    [227, 520],
   ],
   report: [
     [704, 287],
@@ -314,16 +317,16 @@ test('Dinding, kursi, partisi, lemari, pot, dan karton tidak bisa diinjak atau d
     [710, 480],
     [243, 630],
     [419, 408],
-    [441, 570],
-    [515, 610],
+    [441, 666],
+    [515, 706],
     [925, 308],
-    [973, 470],
+    [973, 598],
     [370, 300],
     [534, 470],
     [944, 390],
     [805, 422],
     [330, 387],
-    [800, 658],
+    [800, 834],
   ]) {
     assert.equal(world.free(x, y), false, 'terbuka ' + x + ',' + y);
     world.go(x, y);
@@ -359,7 +362,7 @@ test('E tetap tersedia saat kaki berhenti tepat di batas meja', () => {
   for (const [id, x, y, key] of [
     ['logs', 240, 484, 'w'],
     ['network', 762, 512, 'w'],
-    ['files', 344, 480, 's'],
+    ['files', 344, 812, 'w'],
     ['report', 544, 352, 'w'],
   ]) {
     for (const speed of [1, 2]) {
@@ -400,7 +403,7 @@ test('Klik lantai di samping layar tidak membuka terminal', () => {
     [325, 294],
     [90, 312],
     [630, 337],
-    [335, 490],
+    [335, 586],
   ]) {
     assert.ok(world.free(x, y));
     assert.equal(
@@ -413,9 +416,56 @@ test('Klik lantai di samping layar tidak membuka terminal', () => {
     [266, 332, 'logs'],
     [722, 321, 'network'],
     [780, 347, 'network'],
-    [185, 510, 'files'],
-    [269, 524, 'files'],
+    [185, 606, 'files'],
+    [269, 620, 'files'],
   ]) {
     assert.equal(OBJECTS.find((o) => world.hit(o, { x, y }))?.id, id);
+  }
+});
+
+test('Lorong dari laci jaringan sampai dinding kanan terbuka dua arah', () => {
+  for (const y of [496, 512, 540, 568]) {
+    const { world, opened, errors } = office(780, y);
+    world.keys.add('d');
+    for (let i = 0; i < 90; i++) world.tick(1 / 60);
+    assert.ok(world.player.x > 970);
+    world.stop();
+    world.go(780, y);
+    assert.ok(world.path.length && world.path.every((p) => p.y === y));
+    for (let i = 0; i < 100; i++) world.tick(1 / 60);
+    assert.deepEqual([world.player.x, world.player.y], [780, y]);
+    assert.deepEqual([...errors, ...opened], []);
+  }
+});
+
+test('Melewati kardus lalu belok kiri sampai depan kursi berkas', () => {
+  const { world, opened, hints, errors } = office(552, 550);
+  world.keys.add('s');
+  for (let i = 0; i < 90; i++) world.tick(1 / 60);
+  world.stop();
+  world.keys.add('a');
+  for (let i = 0; i < 120; i++) world.tick(1 / 60);
+  assert.ok(Math.abs(world.player.x - 238) < 2);
+  assert.equal(hints.at(-1), 'files');
+  world.interact();
+  assert.equal(world.player.dir, 3);
+  assert.deepEqual(opened, ['files']);
+  assert.deepEqual(errors, []);
+});
+
+test('Petunjuk E mengikuti meja di depan kaki, termasuk saat kursor ada di meja lain', () => {
+  for (const [x, y, id] of [
+    [284, 478, 'logs'],
+    [284, 528, undefined],
+    [284, 772, 'files'],
+    [238, 775, 'files'],
+    [790, 496, 'network'],
+  ]) {
+    const { world, opened, hints } = office(x, y);
+    world.hover = OBJECTS.find((o) => o.id === (id === 'files' ? 'logs' : 'files'));
+    world.tick(1 / 60);
+    assert.equal(hints.at(-1), id);
+    world.interact();
+    assert.deepEqual(opened, id ? [id] : []);
   }
 });

@@ -38,7 +38,7 @@ test('Penyimpanan diblokir atau data rusak tidak menghentikan permainan', () => 
   assert.deepEqual(caseDraft('{"reason":"ok"}', {}), { reason: 'ok' });
 });
 test('Interaksi dari depan meja berkas dan papan misi', () => {
-  assert.equal(World.prototype.nearest({ x: 344, y: 504 }).id, 'files');
+  assert.equal(World.prototype.nearest({ x: 344, y: 788 }).id, 'files');
   assert.equal(World.prototype.nearest({ x: 753, y: 293 }).id, 'board');
 });
 for (const speed of [1, 2])

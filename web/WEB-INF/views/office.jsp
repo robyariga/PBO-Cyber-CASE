@@ -8,8 +8,8 @@
  <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css?v=gerak5">
  <link rel="stylesheet" href="<%= request.getContextPath() %>/style25.css?v=gerak5">
  <link rel="stylesheet" href="shift.css?v=gerak5">
- <link rel="stylesheet" href="console.css?v=office4">
- <script type="module" src="<%= request.getContextPath() %>/app.js?v=office4"></script>
+ <link rel="stylesheet" href="console.css?v=office5">
+ <script type="module" src="<%= request.getContextPath() %>/app.js?v=office5"></script>
 </head>
 <body>
 <section id="authScreen" class="auth-screen">
@@ -62,7 +62,7 @@
   <span id="saveStatus">Tersimpan</span>
  </div>
    <div class="canvas-wrap">
-    <canvas id="world" width="1152" height="704" tabindex="0" aria-label="Berjalan dengan WASD atau panah. Tekan E untuk berinteraksi atau pilih objek di kantor."></canvas>
+    <canvas id="world" width="1152" height="880" tabindex="0" aria-label="Berjalan dengan WASD atau panah. Tekan E untuk berinteraksi atau pilih objek di kantor."></canvas>
     <div class="markers" id="markers"></div><div id="playerPin" aria-hidden="true"></div>
     <button id="interactHint" class="interact-hint" hidden><kbd>E</kbd><span></span></button>
 

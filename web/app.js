@@ -1,10 +1,19 @@
-import { createStations, riskLabel } from './stations.js?v=office4';
+import { W, H } from './navigation.js?v=office5';
+import { marker } from './office.js?v=office5';
+import { createStations, riskLabel } from './stations.js?v=office5';
 import { victory, achievements, countScore, badges } from './campaign.js?v=gerak5';
 import { phase, route, story, titleOf, caseMeter, contextNote } from './path.js?v=gerak5';
 import { mixer } from './audio.js?v=gerak5';
 import { wall, attempt, relationship } from './desk.js?v=gerak5';
-import { rank, personnel, notifyAwards, conversation, folders, audioPanel } from './shift.js?v=gerak5';
-import { World, OBJECTS } from './world.js?v=office4';
+import {
+  rank,
+  personnel,
+  notifyAwards,
+  conversation,
+  folders,
+  audioPanel,
+} from './shift.js?v=gerak5';
+import { World, OBJECTS } from './world.js?v=office5';
 import {
   nextStep,
   stations,
@@ -79,7 +88,8 @@ function showAudio() {
   control.setAttribute('aria-pressed', String(on && playing));
   control.title = on && playing ? 'Matikan suara' : 'Aktifkan suara';
   control.setAttribute('aria-label', control.title);
-  control.innerHTML = icon(on && playing ? 'sound' : 'mute', 20) + (playing ? '' : '<span>Suara</span>');
+  control.innerHTML =
+    icon(on && playing ? 'sound' : 'mute', 20) + (playing ? '' : '<span>Suara</span>');
 }
 for (const event of ['pointerdown', 'keydown', 'click'])
   window.addEventListener(
@@ -182,18 +192,12 @@ function updateClock() {
 }
 updateClock();
 setInterval(updateClock, 30000);
-const pinLocations = {
-  board: [72, 15.5, 'Papan misi'],
-  logs: [17, 38, 'Log'],
-  files: [18, 63, 'Berkas'],
-  network: [63, 38, 'Jaringan'],
-  report: [49, 20, 'Keputusan'],
-  raka: [32, 26, 'Raka'],
-  sari: [46.4, 51, 'Sari'],
-  naya: [82, 39, 'Naya'],
-};
+const pinLocations = Object.fromEntries(OBJECTS.map((o) => [o.id, marker(o)]));
 $('markers').innerHTML = OBJECTS.map((o) => {
-  const [left, top, title] = pinLocations[o.id];
+  const { x, y } = pinLocations[o.id];
+  const left = (x * 100) / W,
+    top = (y * 100) / H;
+  const title = o.name.split(' · ')[0];
   const name = o.kind === 'npc' ? 'npc' : o.id;
   return `<button class="map-pin ${o.kind}" data-go="${o.id}" style="left:${left}%;top:${top}%" aria-label="Menuju ${escape(o.name)}">${icon(name, 18)}<span>${title}</span></button>`;
 }).join('');
@@ -204,12 +208,12 @@ function questPins(target) {
 function drawPlayerPin(p) {
   const pin = $('playerPin');
   for (const label of $('markers').children) {
-    const [x, y] = pinLocations[label.dataset.go];
-    const overlap = Math.abs(x * 11.52 - p.x) < 80 && Math.abs(y * 7.04 - p.y + 59) < 66;
+    const { x, y } = pinLocations[label.dataset.go];
+    const overlap = Math.abs(x - p.x) < 80 && Math.abs(y - p.y + 39) < 58;
     label.classList.toggle('behind-player', overlap);
   }
-  pin.style.left = (p.x * 100) / 1152 + '%';
-  pin.style.top = ((p.y - 101) * 100) / 704 + '%';
+  pin.style.left = (p.x * 100) / W + '%';
+  pin.style.top = ((p.y - 101) * 100) / H + '%';
 }
 function goTo(target, tech = false) {
   if (!state || walkingRequest) return;
@@ -288,6 +292,13 @@ const world = new World($('world'), {
   hint: (o) => {
     const h = $('interactHint');
     h.hidden = !o || modalOpen;
+    // Nama pada monitor dan petunjuk E selalu merujuk ke objek yang sama.
+    const current = o?.id ?? '';
+    if ($('markers').dataset.near !== current) {
+      $('markers').dataset.near = current;
+      for (const pin of $('markers').children)
+        pin.classList.toggle('in-reach', pin.dataset.go === current);
+    }
     if (o && h.dataset.target !== o.id) {
       h.dataset.target = o.id;
       h.querySelector('span').textContent = o.name.split(' · ')[0];
@@ -548,7 +559,8 @@ function fullscreenLabel() {
 $('fullBtn').onclick = async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
-    else if (document.body.classList.contains('windowed')) document.body.classList.remove('windowed');
+    else if (document.body.classList.contains('windowed'))
+      document.body.classList.remove('windowed');
     else await document.documentElement.requestFullscreen();
   } catch {
     document.body.classList.add('windowed');
@@ -628,7 +640,8 @@ window.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('keydown', (e) => {
-  if (!state || modalOpen || termDialog.open || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (!state || modalOpen || termDialog.open || e.ctrlKey || e.metaKey || e.altKey || e.repeat)
+    return;
   if (e.key.toLowerCase() === 'b' && state.active) linkBoard();
   if (e.key.toLowerCase() === 't') drawers(expanded());
 });
@@ -1202,7 +1215,9 @@ $('modalContent').addEventListener('click', (e) => {
           (el) => el.value
         );
         const view = currentView;
-        setState(await api('analyze', { evidenceId: found.id, indicators, runId: state.active.id }));
+        setState(
+          await api('analyze', { evidenceId: found.id, indicators, runId: state.active.id })
+        );
         if (view === currentView) afterAnalysis(found);
         return;
       }

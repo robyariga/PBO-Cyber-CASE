@@ -1,6 +1,6 @@
 # Shift teknisi
 
-Klik monitor atau label **Jaringan**, **Log** atau **Berkas**. Investigator berjalan ke sisi meja yang bisa dijangkau. Untuk bermain dengan keyboard, dekati meja lalu tekan **E**. Kalau terminal menyimpan bukti kasus aktif, tab **Bukti kasus** terbuka lebih dulu.
+Klik monitor atau label **Terminal Jaringan**, **Terminal Log** atau **Meja Berkas**. Investigator berjalan ke sisi meja yang bisa dijangkau. Untuk bermain dengan keyboard, berdiri di lantai di depan kursi lalu tekan **E**. Terminal Log ada di kiri atas dengan layar sidik jari. Meja Berkas berada di kiri bawah dengan ikon folder. Dari tengah kantor, lewati sisi kanan kardus lalu belok kiri di bawah meja. Kalau terminal menyimpan bukti kasus aktif, tab **Bukti kasus** terbuka lebih dulu.
 
 - **Pasang kabel** di Terminal Jaringan. Cocokkan VLAN pada perangkat dan port switch. Seret dari kiri ke kanan atau pilih kedua ujung secara berurutan dengan klik, ketuk, atau Tab dan Enter. Satu port sengaja dibiarkan kosong. Klik port yang terisi untuk mencabut kabel, lalu gunakan **Uji jalur**.
 - **Urutkan log** di Terminal Log. Sesuaikan jam tiap perangkat sebelum menentukan urutan. Misalnya, jika layar menunjukkan 02.14.09 dengan selisih +9 detik, waktu acuannya 02.14.00.
@@ -23,6 +23,6 @@ Pergerakan memakai posisi kaki pada lantai kantor. Meja, kursi, pot, kardus, NPC
 
 ### Jika gambar kantor berubah
 
-1. Sesuaikan `web/office.json` pada kanvas logis 1152 × 704. Empat angka pada setiap penghalang berarti tepi kiri, atas, kanan, lalu bawah.
+1. Sesuaikan `web/office.json` pada kanvas logis 1152 × 880. Empat angka pada setiap penghalang berarti tepi kiri, atas, kanan, lalu bawah.
 2. Sesuaikan area klik dan sisi interaksi di `web/office.js`. Pemain harus bisa menekan E saat berdiri tepat di tepi penghalang. Periksa juga potongan gambar di `World.drawForeground` ketika karakter lewat di belakang monitor.
 3. Jalankan `node --test test/web/*.test.mjs` dan **Test Project** di NetBeans. Jalankan ulang proyek agar server membaca peta terbaru, lalu muat ulang halaman di Chrome.

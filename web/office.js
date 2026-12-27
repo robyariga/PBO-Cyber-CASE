@@ -1,5 +1,5 @@
-import { obstacles } from './navigation.js?v=office4';
-// Koordinat kaki dalam ruang 1152 × 704. Kotak klik memakai [x, y, lebar, tinggi].
+import { obstacles } from './navigation.js?v=office5';
+// Koordinat kaki dalam ruang 1152 × 880. Kotak klik memakai [x, y, lebar, tinggi].
 // Zona interaksi memakai [kiri, kanan, atas, bawah]. Area ini harus menyentuh
 // batas tempat pemain berhenti saat berjalan ke arah meja.
 function npc(id) {
@@ -16,7 +16,7 @@ export const OBJECTS = [
     name: 'Terminal Log',
     x: 232,
     y: 464,
-    front: [125, 356, 458, 488],
+    front: [100, 372, 458, 508],
     box: [70, 295, 310, 155],
     kind: 'station',
     chairs: [
@@ -27,12 +27,12 @@ export const OBJECTS = [
   {
     id: 'files',
     name: 'Meja Berkas',
-    x: 344,
-    y: 496,
-    front: [134, 394, 489, 532],
-    box: [85, 475, 320, 179],
+    x: 296,
+    y: 784,
+    front: [110, 404, 761, 818],
+    box: [85, 571, 324, 183],
+    chairs: [[204, 270]],
     kind: 'station',
-    face: 0,
   },
   { id: 'sari', name: 'Sari · Staf arsip', ...npc('sari') },
   {
@@ -40,7 +40,7 @@ export const OBJECTS = [
     name: 'Terminal Jaringan',
     x: 768,
     y: 496,
-    front: [620, 825, 462, 518],
+    front: [606, 839, 462, 526],
     box: [590, 292, 250, 171],
     kind: 'station',
     chairs: [[670, 748]],
@@ -62,8 +62,11 @@ export const NETWORK_TOP = obstacles.terminalJaringan[1],
 function chairDepth(o, x) {
   return o.chairs?.some(([left, right]) => x >= left && x <= right) ? 24 : 0;
 }
-function marker(o) {
-  return { x: o.box[0] + o.box[2] / 2, y: o.kind === 'npc' ? o.y - 114 : o.box[1] - 16 };
+export function marker(o) {
+  if (o.kind === 'npc') return { x: o.x, y: o.y - 114 };
+  if (o.id === 'board') return { x: o.x, y: 128 };
+  // Ujung panah menunjuk langsung ke bingkai monitor, jauh dari kursi meja lain.
+  return { x: o.box[0] + o.box[2] / 2, y: o.box[1] - 12 };
 }
 // Ukur jarak kaki pemain ke tepi meja tanpa memperlebar penghalang di lorong kursi.
 function deskDistance(o, p) {
@@ -87,11 +90,13 @@ export function interactionDistance(o, p) {
 }
 export function hit(o, p, quest) {
   const [x, y, w, h] = o.box;
-  if (o.kind === 'npc' && Math.abs(p.x - o.x) <= 23 && p.y >= o.y - 95 && p.y <= o.y + 6) return true;
+  if (o.kind === 'npc' && Math.abs(p.x - o.x) <= 23 && p.y >= o.y - 95 && p.y <= o.y + 6)
+    return true;
   if (o.id === quest) {
     const badge = marker(o);
     if (Math.abs(p.x - badge.x) <= 18 && Math.abs(p.y - badge.y - 7) <= 18) return true;
-    if (o.kind === 'npc' && Math.abs(p.x - o.x) <= 26 && p.y >= o.y - 96 && p.y <= o.y + 22) return true;
+    if (o.kind === 'npc' && Math.abs(p.x - o.x) <= 26 && p.y >= o.y - 96 && p.y <= o.y + 22)
+      return true;
   }
   // Di atas dan di samping monitor ada potongan lantai yang terlihat.
   // Klik pada lantai itu harus menggerakkan pemain, bukan membuka komputer.
@@ -105,8 +110,10 @@ export function hit(o, p, quest) {
   if (o.id === 'network' && p.y < 315)
     return p.x >= 653 && p.x <= 820 && p.y >= 291 + (p.x - 653) * 0.13;
   if (o.id === 'network' && p.y > 315 && p.y < NETWORK_TOP && p.x < 650) return false;
-  if (o.id === 'files' && p.y < 516)
-    return (p.y >= 470 && p.x >= 138 && p.x <= 325) || (p.y >= 464 && p.x >= 339 && p.x <= 400);
+  if (o.id === 'files' && p.y < 612)
+    return (p.y >= 566 && p.x >= 138 && p.x <= 325) || (p.y >= 560 && p.x >= 339 && p.x <= 400);
   // Sertakan kaki kursi di bawah meja, sisakan lantai untuk berjalan.
-  return p.x > x - 8 && p.x < x + w + 8 && p.y > y - 8 && p.y < y + h + Math.max(8, chairDepth(o, p.x));
+  return (
+    p.x > x - 8 && p.x < x + w + 8 && p.y > y - 8 && p.y < y + h + Math.max(8, chairDepth(o, p.x))
+  );
 }

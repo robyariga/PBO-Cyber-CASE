@@ -531,3 +531,67 @@
 .screen[data-pane='case'] .info-strip {
   margin-bottom: 0.85rem;
 }
+
+/* Bingkai mengikuti kanvas kantor yang lebih tinggi. */
+#office .canvas-wrap {
+  width: min(100vw, 151dvh);
+}
+#world {
+  aspect-ratio: 151 / 100;
+}
+#office .map-pin.station {
+  border-bottom: 2px solid var(--station);
+}
+#office [data-go='logs'] {
+  --station: #83edfc;
+}
+#office [data-go='files'] {
+  --station: #dab4ff;
+}
+#office [data-go='network'] {
+  --station: #82e8cf;
+}
+#office .map-pin.station:not(.destination) svg {
+  color: var(--station);
+}
+#office .map-pin.station span {
+  display: inline;
+}
+#office .map-pin.station.behind-player:not(:hover):not(:focus-visible) {
+  opacity: 1;
+  translate: 0 2.7cqw;
+}
+@media (max-width: 720px) {
+  #office .map-pin.station {
+    font-size: clamp(9px, 2.2vw, 12px);
+    padding: 0.22em 0.4em;
+    min-height: 20px;
+  }
+  #office .map-pin.station svg {
+    display: none;
+  }
+}
+
+@media (min-aspect-ratio: 4/5) {
+  #office .belt {
+    bottom: 4px;
+  }
+  #office .belt button {
+    padding: 6px 12px;
+    min-height: 36px;
+  }
+}
+
+#office .map-pin.station.in-reach {
+  border-color: var(--mint);
+  box-shadow:
+    0 0 0 2px #0b1827,
+    0 0 14px #82e8cf70;
+}
+#office .map-pin.station.in-reach:not(.destination) {
+  background: var(--mint);
+  color: #071420;
+}
+#office .map-pin.station.in-reach:not(.destination) svg {
+  color: inherit;
+}

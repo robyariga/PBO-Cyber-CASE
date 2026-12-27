@@ -1,10 +1,9 @@
-import layout from './office.json' with { type: 'json' };
+import layout from './office.json?v=office5' with { type: 'json' };
 
 // Semua ukuran menggunakan koordinat kanvas logis, terlepas dari resolusi layar.
 export const W = 1152,
-  H = 704;
-// Langkah 4 piksel mempertahankan simpul di celah pendek dekat rak kiri
-// (y=460) dan laci jaringan (y=484). Grid 8 piksel melewatkan keduanya.
+  H = 880;
+// Grid kecil agar rute otomatis bisa dimulai tepat di tepi perabot.
 const CELL = 4;
 const [left, top, right, bottom] = layout.bounds;
 const { halfWidth, front, back } = layout.foot;

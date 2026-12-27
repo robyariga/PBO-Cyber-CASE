@@ -19,8 +19,13 @@ public class OfficeFloorTest {
   @Test
   public void officeAndDeskEdges() {
     assertTrue(floor.canStand(floor.spawn().x(), floor.spawn().y()));
-    assertTrue(floor.canStand(344, 532));
-    assertFalse(floor.canStand(344, 532.01));
+    assertTrue(floor.canStand(344, 628));
+    assertFalse(floor.canStand(344, 628.01));
+    assertTrue(floor.canStand(344, 784));
+    assertTrue(floor.canStand(238, 775));
+    assertFalse(floor.canStand(238, 774.99));
+    assertFalse(floor.canStand(344, 826));
+    for (int x = 785; x <= 973; x++) assertTrue(floor.canStand(x, 512));
     assertTrue(floor.canStand(762, 462));
     assertFalse(floor.canStand(762, 461.99));
     assertTrue(floor.canStand(640, 336));
