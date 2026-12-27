@@ -1,7 +1,7 @@
 import { icon } from './icons.js?v=gerak5';
 import { escape, stations } from './guide.js?v=gerak5';
 
-import { cables, timeline, copies } from './technician.js?v=office4';
+import { cables, timeline, copies } from './technician.js?v=v2';
 const apps = {
   network: ['NET · 02', 'Pasang kabel', 'Jalur pulih'],
   logs: ['LOG · 01', 'Urutkan log', 'Waktu sinkron'],
@@ -86,6 +86,7 @@ export function workstation({
   loadSamples,
   cue,
   initialTab,
+  count,
   cleared,
   award,
 }) {
@@ -94,7 +95,7 @@ export function workstation({
     stations[id],
     'CYBERCASE   /   ' + serial,
     `<div class="computer">
-   <div class="osTabs"><button data-os="task">${icon(id, 21)}${name}</button>
+   <div class="osTabs"><button data-os="home">${icon('office', 20)} Desktop</button><button data-os="task">${icon(id, 21)}${name}</button>
    <button data-os="case">${icon('journal', 21)}Bukti kasus</button>
    <button data-os="practice">${icon('gear', 21)}Latihan</button>
    <button data-os="shell">${icon('logs', 21)}Konsol</button></div>
@@ -102,7 +103,17 @@ export function workstation({
    <div class="screen" data-pane="case" hidden>${caseHTML}</div>
    <div class="screen" data-pane="practice" hidden></div>
    <div class="screen" data-pane="shell" hidden></div>
-   <div class="osBar"><span></span><small>Shift lokal · Tanpa XP tambahan</small></div></div>`,
+   <div class="desktop" data-pane="home" hidden>
+    <div class="osTitle"><span>CYBERCASE OS</span><strong>${stations[id]}</strong></div>
+    <div class="launchers">
+     <button data-os="case">${icon('files', 36)}<strong>Bukti kasus</strong><small>${count ? count + ' bukti' : 'Pilih kasus'}</small></button>
+     <button data-os="task">${icon(id, 36)}<strong>${name}</strong><small>${id === 'network' ? 'Aktifkan CCTV' : 'Shift teknisi'}</small></button>
+     <button data-os="shell">${icon('logs', 36)}<strong>Konsol</strong><small>Ketik perintah</small></button>
+     <button data-os="practice">${icon('gear', 36)}<strong>Latihan</strong><small>Data sendiri</small></button>
+    </div>
+    <button class="osLink" data-travel="${cleared('network') ? 'camera' : 'rack'}">${icon('eye', 20)} Peti 17 · ${cleared('network') ? 'Lihat CCTV' : 'Pasang kabel'} →</button>
+   </div>
+   <div class="osBar"><span></span><small>Simulasi lokal</small></div></div>`,
     true
   );
   const root = document.querySelector('.computer'),
@@ -122,6 +133,17 @@ export function workstation({
     footer();
     cue('passed');
     const next = Object.keys(apps).find((k) => !cleared(k));
+    if (id === 'network') {
+      root.querySelector('.osLink').dataset.travel = 'camera';
+      root.querySelector('.osLink').textContent = 'Peti 17 · Lihat CCTV →';
+      root.querySelector('.techResult')?.remove();
+      host.insertAdjacentHTML(
+        'beforeend',
+        '<div class="techResult"><strong>Kamera aktif</strong><button class="button primary" data-travel="camera">Lihat CCTV →</button></div>'
+      );
+      host.querySelector('.techResult').scrollIntoView({ block: 'nearest' });
+      return;
+    }
     if (host.querySelector('.techResult')) return;
     host.insertAdjacentHTML(
       'beforeend',
@@ -133,7 +155,8 @@ export function workstation({
   function open(tab) {
     if (root.dataset.view === tab) return;
     root.dataset.view = tab;
-    for (const panel of root.querySelectorAll('[data-pane]')) panel.hidden = panel.dataset.pane !== tab;
+    for (const panel of root.querySelectorAll('[data-pane]'))
+      panel.hidden = panel.dataset.pane !== tab;
     root
       .querySelectorAll('.osTabs button')
       .forEach((b) => b.setAttribute('aria-pressed', b.dataset.os === tab));

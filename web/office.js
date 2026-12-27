@@ -1,4 +1,4 @@
-import { obstacles } from './navigation.js?v=office5';
+import { obstacles } from './navigation.js?v=v2';
 // Koordinat kaki dalam ruang 1152 × 880. Kotak klik memakai [x, y, lebar, tinggi].
 // Zona interaksi memakai [kiri, kanan, atas, bawah]. Area ini harus menyentuh
 // batas tempat pemain berhenti saat berjalan ke arah meja.
@@ -8,7 +8,18 @@ function npc(id) {
     y = bottom - 6;
   return { x, y, box: [x - 18, y - 50, 36, 48], kind: 'npc' };
 }
+export const elevator = {
+  id: 'lift',
+  name: 'Lift',
+  kind: 'lift',
+  x: 568,
+  y: 796,
+  front: [508, 644, 772, 825],
+  box: [498, 804, 140, 38],
+  face: 0,
+};
 export const OBJECTS = [
+  elevator,
   { id: 'board', name: 'Papan misi', x: 816, y: 304, box: [720, 100, 210, 165], kind: 'board' },
   { id: 'raka', name: 'Raka · Administrator sistem', ...npc('raka') },
   {
@@ -63,6 +74,7 @@ function chairDepth(o, x) {
   return o.chairs?.some(([left, right]) => x >= left && x <= right) ? 24 : 0;
 }
 export function marker(o) {
+  if (o.kind === 'lift') return { x: o.x, y: 793 };
   if (o.kind === 'npc') return { x: o.x, y: o.y - 114 };
   if (o.id === 'board') return { x: o.x, y: 128 };
   // Ujung panah menunjuk langsung ke bingkai monitor, jauh dari kursi meja lain.

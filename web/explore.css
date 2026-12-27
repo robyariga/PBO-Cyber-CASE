@@ -1,0 +1,671 @@
+/* Kamera mengikuti bidang utuh, sedangkan panel kendali tetap di layar. */
+#office {
+  overflow: clip;
+}
+#office .canvas-wrap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  will-change: transform;
+}
+#office #world {
+  height: 100%;
+  width: 100%;
+}
+#office .map-pin {
+  font-size: clamp(13px, 1vw, 18px);
+}
+#office .map-pin.lift {
+  border: 2px solid #d8a764;
+  color: #ffda92;
+  box-shadow: 0 4px #673942;
+}
+#office .map-pin.lift:after {
+  display: none;
+}
+#office .map-pin.lift:hover {
+  color: #171921;
+}
+#office .map-pin.device span,
+#office .map-pin.lift span {
+  display: inline;
+}
+#office .map-pin.device.in-reach {
+  outline: 2px solid var(--mint);
+}
+#office .interact-hint {
+  bottom: 78px;
+  white-space: nowrap;
+}
+.travel {
+  position: absolute;
+  display: flex;
+  gap: 6px;
+  left: 1.35vw;
+  bottom: 15px;
+  z-index: 4;
+}
+.travel button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #658998;
+  padding: 11px 14px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #ebf8ff;
+  background: #081826f5;
+  box-shadow: 0 4px #010810;
+}
+.travel #sideQuest {
+  color: #0b202a;
+  background: var(--mint);
+  border: 1px solid #d2fff6;
+  box-shadow: 0 4px #206558;
+}
+.travel button:hover,
+.travel #sideQuest:hover {
+  color: var(--ink);
+  background: var(--paper);
+}
+#office .belt {
+  bottom: 12px;
+}
+#office .tools time {
+  display: none;
+}
+.roomList {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.roomList button {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  padding: 1.05rem;
+  background: linear-gradient(135deg, #162637, #0e1b2b);
+  color: var(--paper);
+  border: 1px solid #43617b;
+}
+.roomList button[aria-pressed='true'] {
+  border-color: var(--gold);
+}
+.roomList button:hover,
+.launchers button:hover {
+  background: #203e53;
+  outline: 2px solid var(--mint);
+}
+.roomList svg {
+  margin: 18px 0;
+  color: var(--mint);
+}
+.roomList span {
+  font-size: 0.9rem;
+  color: #b5c7da;
+}
+.roomList strong {
+  font-size: 1.2rem;
+}
+.roomList small,
+.assignment small {
+  font: 0.8rem var(--mono);
+  color: var(--gold);
+}
+.assignment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 16px;
+  margin-top: 16px;
+  border-left: 3px solid var(--gold);
+  background: #182c37;
+}
+.assignment h3,
+.assignment p {
+  margin: 0;
+}
+.desktop {
+  position: relative;
+  background: #0c1827 url('night.svg') center bottom/cover;
+  min-height: min(430px, 57dvh);
+  padding: clamp(18px, 4vw, 48px);
+  isolation: isolate;
+}
+.osTitle {
+  display: grid;
+  gap: 2px;
+}
+.osTitle span {
+  font: 0.8rem var(--mono);
+  color: var(--mint);
+  letter-spacing: 0.14em;
+}
+.osTitle strong {
+  font-size: clamp(24px, 3vw, 38px);
+}
+.launchers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 2rem 0;
+}
+.launchers button,
+.osLink {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid #88d4de66;
+  background: #091627ed;
+  color: #f4f6ff;
+  box-shadow: 0 4px #050b15ab;
+}
+.launchers button {
+  flex-direction: column;
+  border-radius: 6px;
+  padding: 19px 4px;
+}
+.launchers svg {
+  margin-bottom: 10px;
+  color: var(--mint);
+  filter: drop-shadow(0 0 7px #42e5d95e);
+}
+.launchers button:nth-child(1) svg {
+  color: var(--gold);
+}
+.launchers button:nth-child(4) svg {
+  color: #c3baff;
+}
+.launchers small {
+  font-size: 0.82rem;
+  color: #aac1cd;
+}
+.osLink {
+  padding: 10px 14px;
+  color: var(--gold);
+  font-weight: bold;
+}
+.osLink:hover {
+  border-color: var(--gold);
+}
+#modal:has(.computer) .osTabs {
+  flex-wrap: wrap;
+}
+#modal:has(.computer) .osTabs button {
+  font-size: clamp(13px, 1.2vw, 18px);
+  min-height: 42px;
+}
+#modal:has(.computer) .osTabs:has(~ .desktop:not([hidden])) {
+  display: none;
+}
+#modal .computer .techResult {
+  flex-wrap: wrap;
+}
+@media (max-width: 1280px) {
+  .travel {
+    bottom: 74px;
+    left: 12px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .travel button {
+    font-size: 14px;
+    padding: 8px 11px;
+  }
+}
+@media (max-width: 980px) {
+  #office .tools #quickSound span {
+    display: none;
+  }
+  #office .map-pin {
+    font-size: 12px;
+  }
+  #office .travel {
+    top: 78px;
+    bottom: auto;
+    flex-direction: row;
+  }
+  #office .interact-hint {
+    bottom: 130px;
+  }
+  .launchers {
+    grid-template-columns: 1fr 1fr;
+    margin: 1rem 0;
+  }
+  .launchers button {
+    padding: 10px 3px;
+  }
+  .launchers svg {
+    margin: 0;
+  }
+  .osTabs svg {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  #office .map-pin {
+    font-size: 11px;
+  }
+  #office .tools button {
+    width: 33px;
+    padding: 4px;
+  }
+  #office .tools svg {
+    max-width: 20px;
+  }
+  #office .travel {
+    top: auto;
+    bottom: 151px;
+    left: 50%;
+    translate: -50% 0;
+    white-space: nowrap;
+  }
+  #office .travel button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  #office .interact-hint {
+    bottom: 203px;
+  }
+  .roomList {
+    grid-template-columns: 1fr;
+  }
+  .roomList button {
+    grid-template-columns: 36px 1fr auto;
+    gap: 6px;
+    padding: 10px;
+    align-items: center;
+  }
+  .roomList button small {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .roomList button span {
+    grid-column: 2/4;
+  }
+  .roomList button svg {
+    width: 28px;
+    grid-row: 1/3;
+    margin: 0;
+  }
+  .roomList strong {
+    font-size: 1rem;
+  }
+  #modal:has(.computer) .osTabs button {
+    font-size: 12px;
+    line-height: 1.1;
+  }
+  .launchers small {
+    font-size: 12px;
+  }
+  .launchers strong {
+    font-size: 15px;
+  }
+  #office .map-pin.station {
+    font-size: 11px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #office .travel {
+    bottom: 58px;
+    top: auto;
+    left: 8px;
+    translate: none;
+    gap: 4px;
+  }
+  #office .travel button {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  #office .interact-hint {
+    bottom: 58px;
+    left: 67%;
+    padding: 5px;
+    font-size: 14px;
+  }
+  #office .belt {
+    bottom: 5px;
+  }
+  #office .belt button {
+    padding: 4px;
+  }
+  #office .tools button {
+    width: 33px;
+    padding: 5px;
+  }
+  #office .tools #quickSound span {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  #office .mobile-controls {
+    bottom: 88px;
+    z-index: 5;
+  }
+  #office .travel {
+    bottom: 150px;
+  }
+  #office .belt {
+    bottom: 8px;
+  }
+  #office .interact-hint {
+    bottom: 198px;
+  }
+}
+#office .map-pin.lift {
+  translate: 0 -30px;
+}
+#office .map-pin.device {
+  translate: 0 52px;
+}
+#office .map-pin.device[data-go='rack'] {
+  translate: 0 12px;
+}
+#office .map-pin.device[data-go='camera'] {
+  translate: 0 25px;
+}
+#office .map-pin.in-reach {
+  z-index: 3;
+}
+
+/* Segel Merah • arsip kertas di atas meja piket. */
+#modal:has(.dispatch) #modalContent {
+  padding: 0;
+}
+.dispatch {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  background: linear-gradient(140deg, #1b3440, #0a1422);
+}
+.sceneArt {
+  position: relative;
+  min-height: 320px;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    linear-gradient(0deg, #160d1add, #10182a44),
+    url(office-25d.png) 65% 60% / cover;
+}
+.sceneArt .case-art {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  border: 0;
+}
+.sceneArt .case-art:after {
+  background: linear-gradient(0deg, #07152577, transparent);
+}
+.letter {
+  width: 74%;
+  max-width: 300px;
+  aspect-ratio: 1.52;
+  position: relative;
+  rotate: -9deg;
+  padding: 17px;
+  background: linear-gradient(155deg, #ffdea2, #b68247);
+  box-shadow:
+    0 17px 22px #0009,
+    0 0 0 2px #936341;
+  color: #823320;
+}
+.letter:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 63%);
+  background: linear-gradient(#f8d49e, #e6ac66);
+  z-index: -1;
+}
+.letter div {
+  display: inline-block;
+  border: 2px solid;
+  padding: 3px 7px;
+  font: 600 0.78rem var(--mono);
+  rotate: 5deg;
+}
+.letter span {
+  position: absolute;
+  bottom: 10%;
+  right: 8%;
+  font: 0.85rem var(--mono);
+  border-bottom: 1px solid;
+}
+.letter i {
+  position: absolute;
+  left: 50%;
+  top: 57%;
+  translate: -50% -50%;
+  background: #a22b34;
+  color: #ffbd85;
+  border: 4px double #e78163;
+  box-shadow:
+    0 4px #581c23,
+    0 0 0 5px #8f1f2a;
+  border-radius: 50%;
+  width: 20%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font: 1.05rem Silkscreen;
+}
+.briefing {
+  padding: clamp(20px, 3.1vw, 46px);
+}
+.steps {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 19px;
+}
+.steps i {
+  flex: 1;
+  height: 5px;
+  background: #324452;
+}
+.steps .now {
+  background: var(--gold);
+}
+.steps .solved {
+  background: var(--mint);
+}
+.briefing small,
+.cliff small,
+.ending small,
+.promotion small {
+  color: var(--gold);
+  font: 0.78rem var(--mono);
+  letter-spacing: 0.06em;
+}
+.briefing h3,
+.ending h3 {
+  font-size: clamp(24px, 2.3vw, 35px);
+  line-height: 1.09;
+  margin: 0.6rem 0 1rem;
+  color: #fff3dd;
+}
+.speaker {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+.speaker .face {
+  width: 92px;
+}
+.speaker p {
+  font-size: 1.05rem;
+  line-height: 1.4;
+  margin: 0;
+}
+.nextMove {
+  border-left: 3px solid var(--mint);
+  padding-left: 13px;
+  margin: 20px 0;
+  color: #b5ede6;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.briefing .controlsNote {
+  display: block;
+  font-size: 0.72rem;
+  margin-top: 1rem;
+  color: #a1bdc9;
+  letter-spacing: 0;
+}
+.cliff,
+.ending {
+  padding: 1.2rem;
+  background: linear-gradient(135deg, #163843, #0b1b28);
+  border: 1px solid #447075;
+  margin-bottom: 1rem;
+}
+.cliff h3 {
+  font-size: 1.24rem;
+  color: var(--paper);
+  margin-top: 0.35rem;
+}
+.grading summary {
+  cursor: pointer;
+  color: var(--mint);
+  font-weight: bold;
+}
+.hearing {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 24px;
+  align-items: center;
+  padding: 12px;
+}
+.hearing article {
+  background: repeating-linear-gradient(#f0d9ae 0 29px, #d8bf91 29px 30px);
+  box-shadow: 5px 5px #150e19;
+  color: #2c211d;
+  rotate: -2deg;
+  padding: 1.45rem;
+}
+.hearing article h3,
+.hearing article p {
+  color: #251a15;
+}
+.hearing article small {
+  color: #ab3335;
+  font: bold 0.85rem var(--mono);
+}
+.stamps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.hearing button {
+  padding: 0.7rem;
+  color: #defbff;
+  border: 1px solid #4a707f;
+  background: #112838;
+}
+.hearing button:hover,
+.stamps button[aria-pressed='true'] {
+  color: #0e1c23;
+  background: var(--mint);
+}
+#answer {
+  margin-top: 0.75rem;
+  color: var(--gold);
+}
+#answer button {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  text-align: left;
+}
+.ending .face {
+  margin-bottom: 12px;
+}
+.promotion {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  background: #081b2a;
+  border-left: 4px solid var(--gold);
+  margin: 14px 0;
+  color: var(--mint);
+}
+#p-outcome button {
+  margin-top: 10px;
+}
+@media (max-width: 740px) {
+  .dispatch,
+  .hearing {
+    grid-template-columns: 1fr;
+  }
+  .sceneArt {
+    min-height: 135px;
+  }
+  .letter {
+    max-width: 165px;
+    padding: 7px;
+  }
+  .letter div,
+  .letter span {
+    font-size: 10px;
+  }
+  .letter i {
+    font-size: 12px;
+  }
+  .speaker .face {
+    width: 64px;
+  }
+  .controlsNote {
+    display: none;
+  }
+  .briefing h3 {
+    margin: 7px 0 10px;
+  }
+  .speaker p {
+    font-size: 0.98rem;
+  }
+  .steps {
+    margin-bottom: 7px;
+  }
+  .actions button {
+    font-size: 0.9rem;
+  }
+  .hearing {
+    padding: 2px;
+    gap: 8px;
+  }
+}
+.hearing article details,
+.hearing article summary {
+  color: #291d17;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.hearing article li {
+  margin: 0.55rem 0;
+  line-height: 1.45;
+}
+
+/* Kontrol tetap berada di luar area tombol lift pada layar lebar. */
+@media (min-width: 981px) and (min-height: 541px) {
+  #office .interact-hint,
+  #office .interact-hint:active {
+    left: auto;
+    right: 1.35vw;
+    bottom: 15px;
+    transform: none;
+  }
+}
+#office #mobileInteract {
+  font-size: clamp(12px, 3.5vw, 16px);
+  padding: 3px;
+  line-height: 1.1;
+  white-space: normal;
+}

@@ -1,7 +1,7 @@
 <div align="center">
   <img src="web/favicon.svg" width="72" alt="Logo CyberCase" />
 
-  <h1>CYBERCASE</h1>
+  <h1>CYBERCASE 2.0</h1>
 
   <p><strong>Digital Forensics Investigation RPG</strong></p>
   <p><em>Setiap jejak punya cerita. Setiap kesimpulan membutuhkan bukti.</em></p>
@@ -24,15 +24,17 @@
     <a href="#pengujian">Pengujian</a>
   </p>
 
-  <img src="web/office-25d.png" width="100%" alt="Ilustrasi kantor investigasi CyberCase: server, terminal analisis, meja berkas, meja keputusan, dan papan misi" />
-  <p><sub><strong>UNIT FORENSIK DIGITAL</strong> — Aset lingkungan kantor 2.5D yang digunakan langsung di dalam permainan.</sub></p>
+  <img src="docs/v2/intro.png" width="100%" alt="Sari menghubungi investigator satu jam sebelum rapat" />
+  <p><sub><strong>OPERASI SEGEL MERAH</strong> · Lima bab, tiga ruangan dan satu keputusan di rapat pagi.</sub></p>
 </div>
 
 ## Tentang CyberCase
 
 **CyberCase** adalah game edukasi berbasis web yang menggabungkan role-playing game (RPG), simulasi investigasi insiden siber, dan penerapan prinsip Pemrograman Berorientasi Objek (PBO).
 
-Kamu berperan sebagai seorang investigator digital. Ketika sebuah insiden terjadi, kamu tidak langsung diberi jawaban: jelajahi kantor, wawancarai petugas terkait, analisis bukti, hubungkan temuan, dan tentukan kesimpulan yang dapat dipertanggungjawabkan. Sistem mengevaluasi proses investigasi, memberikan umpan balik, serta menyimpan perkembangan investigator.
+Sari dituduh menjual daftar gaji. Bisakah kamu menguji tuduhan itu sebelum rapat pemecatan? Ikuti petunjuk Raka, periksa komputer, hidupkan CCTV dan cari Peti 17. Di rapat, gunakan temuan tim untuk menilai sebuah kesaksian.
+
+[Panduan CyberCase 2.0 dan mode terminal sesuai proposal](docs/V2.md)
 
 | 5 kasus investigasi | 3 jenis bukti | 100 poin per kasus | 70 poin untuk lulus |
 | :---: | :---: | :---: | :---: |
@@ -85,7 +87,7 @@ Informasi dari NPC melengkapi bukti teknis. Cocokkan keterangan mereka dengan te
 
 ```mermaid
 flowchart TD
-    A["Masuk sebagai investigator"] --> B["Ambil kasus dari Papan Misi"]
+    A["Masuk sebagai investigator"] --> B["Mulai bab dari pesan Sari atau papan misi"]
     B --> C["Wawancarai NPC terkait"]
     C --> D["Periksa dan analisis bukti"]
     D --> E["Hubungkan temuan di Jurnal"]
@@ -95,6 +97,9 @@ flowchart TD
     H -->|Ya| I["Kasus berikutnya terbuka jika tersedia"]
     H -->|Tidak| J["Ulangi kasus dan perbaiki analisis"]
     J --> B
+    I -->|Masih ada bab| B
+    I -->|Lima bab lulus| K["Amankan surat dari Peti 17 jika belum"]
+    K --> L["Uji kesaksian saat rapat"]
 ```
 
 Urutan wawancara dan pemeriksaan bukti dapat dipilih secara bebas; panduan permainan menyarankan langkah yang belum diselesaikan.
@@ -111,10 +116,11 @@ Tombol arah dan interaksi pada layar juga tersedia untuk perangkat sentuh.
 
 ### Workstation
 
-Buka [panduan Shift Teknisi](docs/SHIFT-TEKNISI.md) untuk mencoba sambungan kabel VLAN, urutan log, perbandingan salinan, dan konsol interaktif. Ketiga tantangan bersifat opsional dan tidak menambah XP kampanye.
+Buka [panduan Shift Teknisi](docs/SHIFT-TEKNISI.md) untuk mencoba sambungan kabel VLAN, urutan log, perbandingan salinan, dan konsol interaktif. Hubungkan kabel agar bisa menuntaskan cerita Peti 17. Urutan log dan cek salinan merupakan latihan tambahan. XP berasal dari nilai kasus.
 
 | Lokasi | Aktivitas |
 | :--- | :--- |
+| **Peta atau lift** | Berpindah antara kantor, Ruang Server dan Ruang CCTV. |
 | **Papan Misi** | Menerima kasus dan memantau kelulusan. |
 | **Terminal Log** | Menelusuri kejadian autentikasi dan menjalankan simulasi login. |
 | **Terminal Jaringan** | Memeriksa tujuan, protokol, ukuran transfer, dan konteks aktivitas jaringan. |
@@ -350,6 +356,7 @@ Repository menyediakan pengujian untuk logika analisis bukti, penilaian kasus, l
 
 | Area pengujian | File atau lokasi |
 | :--- | :--- |
+| Kamera, ruang tambahan dan cerita | [explore.test.mjs](test/web/explore.test.mjs) |
 | Batas lantai dan navigasi | [OfficeFloorTest.java](test/id/cybercase/OfficeFloorTest.java) dan [terminal.test.mjs](test/web/terminal.test.mjs) |
 | Analisis polimorfik dan validasi bukti | [EvidenceTest.java](test/id/cybercase/EvidenceTest.java) |
 | Evaluasi kasus | [CaseEvaluatorTest.java](test/id/cybercase/service/CaseEvaluatorTest.java) |

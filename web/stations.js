@@ -1,4 +1,4 @@
-import { workstation } from './console.js?v=office4';
+import { workstation } from './console.js?v=v2';
 import { stations, escape, explain } from './guide.js?v=gerak5';
 import { story, titleOf, translateLine, contextNote } from './path.js?v=gerak5';
 import { challenge, fileMetadata } from './casework.js?v=gerak5';
@@ -20,6 +20,7 @@ export function createStations({
   getState,
   getView,
   onClose,
+  onPower,
 }) {
   // Simulasi dan bukti latihan terpisah dari temuan kampanye.
   function loginLab() {
@@ -136,11 +137,13 @@ export function createStations({
         practiceHTML,
         loadSamples,
         cue: mix.cue,
-        initialTab: tab || (campaign.length ? 'case' : 'task'),
+        initialTab: tab || 'home',
+        count: campaign.length,
         cleared: (key) => world.modules.has(key),
         award: (key) => {
           local('shift-' + state.user.id + '-' + key, 'yes');
           world.modules.add(key);
+          onPower();
         },
       })
     );
@@ -290,7 +293,9 @@ export function createStations({
     showEvidence(e, practice);
   }
   function showEvidence(e, practice) {
-    const findings = practice ? [] : getState().active.findings.filter((f) => f.evidenceId === e.id);
+    const findings = practice
+      ? []
+      : getState().active.findings.filter((f) => f.evidenceId === e.id);
     const task = !practice && challenge(e.id, e.raw);
     const raw = `<pre class="raw-evidence">${escape(e.raw)}</pre>`;
     const mark = !practice && !findings.length && Object.keys(e.metadata).length > 0;

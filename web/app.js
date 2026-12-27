@@ -1,19 +1,16 @@
-import { W, H } from './navigation.js?v=office5';
-import { marker } from './office.js?v=office5';
-import { createStations, riskLabel } from './stations.js?v=office5';
+import { dispatch, chapterFor, goal, chapterResult, hearing, ending } from './operation.js?v=v2';
+import { follow } from './camera.js?v=v2';
+import { rooms } from './rooms.js?v=v2';
+import { recording } from './recording.js?v=v2';
+import { W, H } from './navigation.js?v=v2';
+import { marker } from './office.js?v=v2';
+import { createStations, riskLabel } from './stations.js?v=v2';
 import { victory, achievements, countScore, badges } from './campaign.js?v=gerak5';
 import { phase, route, story, titleOf, caseMeter, contextNote } from './path.js?v=gerak5';
 import { mixer } from './audio.js?v=gerak5';
 import { wall, attempt, relationship } from './desk.js?v=gerak5';
-import {
-  rank,
-  personnel,
-  notifyAwards,
-  conversation,
-  folders,
-  audioPanel,
-} from './shift.js?v=gerak5';
-import { World, OBJECTS } from './world.js?v=office5';
+import { rank, personnel, notifyAwards, conversation, folders, audioPanel } from './shift.js?v=v2';
+import { World, OBJECTS } from './world.js?v=v2';
 import {
   nextStep,
   stations,
@@ -71,6 +68,32 @@ document.addEventListener(
 );
 let reviewedRun = null;
 // Satu tujuan dipakai oleh panel tugas, petunjuk di peta, dan tombol lanjut.
+
+function hasBox() {
+  return local('peti-' + state.user.id) === 'yes';
+}
+function finished() {
+  return state.campaign.complete && hasBox() && local('merah-' + state.user.id) === 'yes';
+}
+function rescue() {
+  goTo(world.modules.has('network') ? 'camera' : 'rack');
+}
+function finishStory() {
+  if (!state.campaign.complete) return showStory();
+  if (!hasBox()) return rescue();
+  if (finished()) return ending(modal, state);
+  hearing(modal, () => {
+    local('merah-' + state.user.id, 'yes');
+    mix.cue('campaign');
+    renderQuest();
+    ending(modal, state);
+  });
+}
+function showStory() {
+  local('intro-v2-' + state.user.id, 'seen');
+  if (state.campaign.complete && !state.active && hasBox()) return finishStory();
+  dispatch(state, hasBox(), modal, caseArt, world.modules.has('network'));
+}
 function guidance() {
   if (!state.active && state.cases.every((c) => c.bestScore >= state.passScore)) {
     return { target: 'history', text: 'Buka Jurnal kasus untuk melihat riwayat dan laporan.' };
@@ -192,20 +215,29 @@ function updateClock() {
 }
 updateClock();
 setInterval(updateClock, 30000);
-const pinLocations = Object.fromEntries(OBJECTS.map((o) => [o.id, marker(o)]));
-$('markers').innerHTML = OBJECTS.map((o) => {
-  const { x, y } = pinLocations[o.id];
-  const left = (x * 100) / W,
-    top = (y * 100) / H;
-  const title = o.name.split(' · ')[0];
-  const name = o.kind === 'npc' ? 'npc' : o.id;
-  return `<button class="map-pin ${o.kind}" data-go="${o.id}" style="left:${left}%;top:${top}%" aria-label="Menuju ${escape(o.name)}">${icon(name, 18)}<span>${title}</span></button>`;
-}).join('');
+let pinLocations;
+function renderPins(objects) {
+  pinLocations = Object.fromEntries(objects.map((o) => [o.id, marker(o)]));
+  $('markers').innerHTML = objects
+    .map((o) => {
+      const { x, y } = pinLocations[o.id];
+      const left = (x * 100) / W,
+        top = (y * 100) / H;
+      const title = o.name.split(' · ')[0];
+      const name = o.icon ?? (o.kind === 'lift' ? 'route' : o.kind === 'npc' ? 'npc' : o.id);
+      return `<button class="map-pin ${o.kind}" data-go="${o.id}" style="left:${left}%;top:${top}%" aria-label="Menuju ${escape(o.name)}">${icon(name, 18)}<span>${title}</span></button>`;
+    })
+    .join('');
+  $('markers').dataset.near = '';
+  $('mobileInteract').textContent = 'Interaksi';
+}
+renderPins(OBJECTS);
 function questPins(target) {
   for (const pin of $('markers').children)
     pin.classList.toggle('destination', pin.dataset.go === target);
 }
 function drawPlayerPin(p) {
+  camera.move();
   const pin = $('playerPin');
   for (const label of $('markers').children) {
     const { x, y } = pinLocations[label.dataset.go];
@@ -219,6 +251,7 @@ function goTo(target, tech = false) {
   if (!state || walkingRequest) return;
   if (modalOpen) closeModal();
   drawers();
+  if (target === 'story') return showStory();
   if (target === 'recap') return finale('recap');
   if (target === 'board') return missions();
   if (target === 'compare') return journal('compare');
@@ -230,7 +263,10 @@ function goTo(target, tech = false) {
           ? 'compare'
           : 'findings'
     );
-  const object = OBJECTS.find((o) => o.id === target);
+  const destination =
+    Object.keys(rooms).find((id) => rooms[id].objects.some((o) => o.id === target)) ?? 'office';
+  if (world.roomId !== destination) enterRoom(destination);
+  const object = world.objects.find((o) => o.id === target);
   if (!object) return;
   $('world').focus({ preventScroll: true });
   if (matchMedia('(max-width: 980px)').matches) $('world').scrollIntoView({ block: 'nearest' });
@@ -240,7 +276,7 @@ $('markers').onclick = (e) => {
   const id = e.target.closest('[data-go]')?.dataset.go;
   if (!id || modalOpen) return;
   drawers();
-  const o = OBJECTS.find((o) => o.id === id);
+  const o = world.objects.find((o) => o.id === id);
   world.go(o.x, o.y, o);
 };
 $('questPanel').onclick = (e) => {
@@ -296,6 +332,7 @@ const world = new World($('world'), {
     const current = o?.id ?? '';
     if ($('markers').dataset.near !== current) {
       $('markers').dataset.near = current;
+      $('mobileInteract').textContent = o ? o.name.split(' · ')[0] : 'Interaksi';
       for (const pin of $('markers').children)
         pin.classList.toggle('in-reach', pin.dataset.go === current);
     }
@@ -307,6 +344,9 @@ const world = new World($('world'), {
   move: (p) => {
     if (p.moving) mix.walk(p.step);
     drawPlayerPin(p);
+    // Hanya posisi kantor utama yang menjadi bagian dari simpanan kampanye.
+    if (world.roomId !== 'office') return;
+    homePosition = { x: p.x, y: p.y };
     lastSaved = Date.now();
     $('saveStatus').textContent = 'Menyimpan…';
     clearTimeout(saveTimer);
@@ -316,6 +356,127 @@ const world = new World($('world'), {
   toast,
 });
 $('interactHint').onclick = () => world.interact();
+const camera = follow($('office'), world.player);
+let homePosition;
+$('zoomBtn').onclick = () => {
+  const full = camera.toggle();
+  toggleSetting(
+    'zoomBtn',
+    full,
+    full ? 'Ikuti karakter' : 'Lihat seluruh ruangan',
+    full ? 'user' : 'search'
+  );
+};
+$('mapBtn').onclick = showMap;
+$('sideQuest').onclick = rescue;
+function updateRoute() {
+  const live = world.modules.has('network');
+  const done = hasBox();
+  $('sideQuest').innerHTML =
+    icon(live ? 'eye' : 'network', 19) +
+    '<span>' +
+    (live ? (done ? 'Ulangi Peti 17' : 'Buka CCTV') : 'Pasang kabel') +
+    '</span>';
+  $('mapBtn').querySelector('span').textContent =
+    'Peta · ' + (rooms[world.roomId]?.name ?? 'Kantor');
+  world.quest =
+    world.roomId === 'office' ? guidance().target : world.roomId === 'server' ? 'rack' : 'camera';
+  questPins(world.quest);
+}
+function enterRoom(id) {
+  world.enter(id, id === 'office' ? homePosition : undefined);
+  renderPins(world.objects);
+  updateRoute();
+  drawPlayerPin(world.player);
+  world.draw();
+  $('world').focus({ preventScroll: true });
+}
+function showMap() {
+  world.stop();
+  const live = world.modules.has('network');
+  modal(
+    'Pilih ruangan',
+    'Lift • CyberCase 2.0',
+    '<div class="roomList">' +
+      [
+        ['office', 'Kantor', 'Kasus & saksi', 'board'],
+        ['server', 'Ruang Server', 'Kabel & perangkat', 'network'],
+        ['studio', 'Ruang CCTV', 'Rekaman Peti 17', 'eye'],
+      ]
+        .map(
+          ([id, title, note, glyph], i) =>
+            '<button data-room="' +
+            id +
+            '" aria-pressed="' +
+            (world.roomId === id) +
+            '"><small>0' +
+            (i + 1) +
+            (world.roomId === id ? ' · Di sini' : '') +
+            '</small>' +
+            icon(glyph, 38) +
+            '<strong>' +
+            title +
+            '</strong><span>' +
+            note +
+            '</span></button>'
+        )
+        .join('') +
+      '</div><div class="assignment"><div><small>SEGEL MERAH</small><h3>Peti 17</h3><p>' +
+      (hasBox()
+        ? 'Surat asli sudah diamankan. Kamu bisa mengulang rekaman.'
+        : live
+          ? 'Tahan truk pembawa surat asli.'
+          : 'Sambungkan kabel untuk melihat truk pembawa surat asli.') +
+      '</p></div><button class="button primary" data-travel="' +
+      (live ? 'camera' : 'rack') +
+      '">' +
+      (live ? 'Lihat CCTV' : 'Pasang kabel') +
+      ' →</button></div>',
+    true
+  );
+}
+function inspectRoom(o) {
+  const live = world.modules.has('network');
+  modal(
+    o.name,
+    'Peti 17 • Gudang 03',
+    '<p>' +
+      (o.id === 'radio'
+        ? 'Naya — “Dua truk tertahan. Lihat tanda di sisi Peti 17 sebelum masuk sortir.”'
+        : 'Peti 17 harus ditahan. Peti 71 boleh lewat. Satu truk di jalur Barat, satu di Timur.') +
+      '</p><button class="button primary" data-travel="' +
+      (live ? 'camera' : 'rack') +
+      '">' +
+      (live ? 'Lihat rekaman' : 'Hubungkan kabel') +
+      ' →</button>'
+  );
+}
+function openCamera() {
+  if (!world.modules.has('network'))
+    return modal(
+      'Kamera terputus',
+      'Ruang CCTV',
+      '<p>Sambungkan tiga kabel di Ruang Server.</p><button class="button primary" data-travel="rack">Pasang kabel →</button>'
+    );
+  recording(
+    modal,
+    () => {
+      local('peti-' + state.user.id, 'yes');
+      renderQuest();
+      const back = document.createElement('button');
+      back.className = 'button primary';
+      back.textContent = state.campaign.complete
+        ? 'Buka surat di rapat →'
+        : 'Lanjutkan penyelidikan →';
+      back.onclick = state.campaign.complete ? finishStory : showStory;
+      $('p-outcome').insertBefore(back, $('p-again'));
+      $('p-again').className = 'secondary';
+      $('p-again').textContent = 'Coba susunan lain';
+    },
+    mix.cue
+  );
+}
+
 // Hindari dua penulisan bersamaan. Jika pemain bergerak saat permintaan
 // berlangsung, kirim titik terbaru sesudah server menerima titik sebelumnya.
 async function savePosition() {
@@ -327,7 +488,7 @@ async function savePosition() {
   }
   const savedAt = lastSaved,
     playerId = state.user.id;
-  savePending = api('position', { x: world.player.x, y: world.player.y })
+  savePending = api('position', homePosition)
     .then(() => {
       if (savedAt === lastSaved && state?.user.id === playerId) {
         $('saveStatus').textContent = 'Tersimpan';
@@ -384,8 +545,8 @@ function setState(s, initial = false) {
   $('journalCount').hidden = !count;
   $('journalCount').textContent = count;
   if (initial) {
-    world.setPosition(s.position.x, s.position.y);
-    drawPlayerPin(world.player);
+    homePosition = { ...s.position };
+    enterRoom('office');
     $('saveStatus').textContent = 'Tersimpan';
   }
   renderQuest();
@@ -407,20 +568,21 @@ function renderQuest() {
   $('clock').title = 'Jam Jakarta saat ini';
   $('order').innerHTML =
     '<small>' +
-    phase(a, step) +
+    (a
+      ? 'Bab ' + chapterFor(state)?.order + ' · ' + phase(a, step)
+      : 'Segel Merah · ' + state.campaign.passed + '/' + state.cases.length) +
     '</small><strong>' +
-    escape(route(a, step)) +
+    escape(a ? route(a, step) : goal(state, hasBox(), finished())) +
     ' →</strong>' +
     (a ? progressBar(a, reviewedRun === a.id) : '');
-  world.quest = step.target;
-  questPins(step.target);
+  updateRoute();
   const done = state.cases.filter((c) => c.bestScore >= state.passScore).length;
   const c = a
     ? state.cases.find((c) => c.id === a.caseId)
     : state.cases.find((c) => c.unlocked && c.bestScore < state.passScore);
   $('journalBtn').classList.toggle('next-action', step.target === 'journal');
   if (!c) {
-    panel.innerHTML = `<div class="case-art end-art"></div><div class="case-body"><p class="eyebrow">Semua kasus tuntas</p><h2>Investigasi selesai</h2><p>${done} kasus terpecahkan. Lihat laporan atau ulangi misi untuk meningkatkan skor.</p><button class="button primary full" data-go="recap">Penghargaan dan sertifikat</button><button class="button primary full" data-go="history">Buka riwayat ${icon('journal')}</button><button class="button secondary full" data-go="board">Ulangi kasus</button></div>`;
+    panel.innerHTML = `<button class="button primary full" data-go="story">${goal(state, hasBox(), finished())} →</button><div class="case-art end-art"></div><div class="case-body"><p class="eyebrow">Semua kasus tuntas</p><h2>Investigasi selesai</h2><p>${done} kasus terpecahkan. Lihat laporan atau ulangi misi untuk meningkatkan skor.</p><button class="button primary full" data-go="recap">Penghargaan dan sertifikat</button><button class="button primary full" data-go="history">Buka riwayat ${icon('journal')}</button><button class="button secondary full" data-go="board">Ulangi kasus</button></div>`;
     return;
   }
   const head = `${caseArt(c, a ? 'Aktif' : '')}<div class="case-body"><p class="eyebrow">${escape(c.subtitle.split(' / ')[1])}</p><h2>${escape(c.title)}</h2>`;
@@ -534,7 +696,7 @@ $('fold').onclick = () => {
   $('fold').setAttribute('aria-expanded', String(show));
   $('fold').setAttribute('aria-label', show ? 'Lipat tujuan' : 'Tampilkan tujuan');
 };
-$('order').onclick = () => goTo(guidance().target);
+$('order').onclick = () => (state.active ? goTo(guidance().target) : showStory());
 $('fontBtn').onclick = () => {
   local('large', local('large') === 'yes' ? 'no' : 'yes');
   settings();
@@ -601,6 +763,10 @@ $('modalBackdrop').addEventListener('click', (e) => {
 });
 window.addEventListener('keydown', (e) => {
   if (termDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() === 'p' && state && !modalOpen) {
+    showMap();
+    return;
+  }
   if (e.key.toLowerCase() === 'm' && state && !modalOpen) {
     e.preventDefault();
     missions();
@@ -673,8 +839,9 @@ $('authForm').onsubmit = async (e) => {
     setPasswordVisible(false);
     if (isNew) {
       authMode(false);
-      tutorial();
-    } else toast('Selamat datang kembali, ' + state.user.displayName + '.');
+      showStory();
+    } else if (!local('intro-v2-' + state.user.id)) showStory();
+    else toast('Selamat datang kembali, ' + state.user.displayName + '.');
   } catch (e) {
     $('authError').textContent = e.message;
   } finally {
@@ -684,10 +851,22 @@ $('authForm').onsubmit = async (e) => {
 };
 $('howTo').onclick = () => state && help();
 function missions() {
-  if (state) folders(state, modal, caseArt);
+  if (state)
+    folders(
+      state,
+      modal,
+      caseArt,
+      finished() ? 'Lihat penutup' : hasBox() ? 'Buka segel merah' : 'Temukan Peti 17'
+    );
 }
 async function interact(o) {
   if (!state) return;
+  if (o.id === 'lift') return showMap();
+  if (o.id === 'rack') return station('network', 'task');
+  if (o.id === 'history') return station('logs', 'task');
+  if (o.id === 'backup') return station('files', 'task');
+  if (o.id === 'camera') return openCamera();
+  if (o.id === 'radio' || o.id === 'manifest') return inspectRoom(o);
   if (o.id === 'board') return missions();
   if (o.kind === 'npc')
     return conversation({
@@ -719,6 +898,7 @@ const { station, inspect, loginLab, practiceForm } = createStations({
   findingCard,
   getState: () => state,
   getView: () => currentView,
+  onPower: updateRoute,
   onClose: (cleanup) => {
     disposeStation = cleanup;
   },
@@ -890,7 +1070,7 @@ function journal(tab) {
         ? tab === 'compare'
           ? `<button class="button primary" data-reviewed>Ke Meja Keputusan ${icon('right')}</button>`
           : `<button class="button primary" data-tab="compare">Bandingkan bukti ${icon('right')}</button>`
-        : `<button class="button primary" data-travel="${step.target}">${escape(route(a, step))} ${icon('route')}</button>`
+        : `<button class="button primary" data-travel="${a ? step.target : 'story'}">${escape(a ? route(a, step) : goal(state, hasBox(), finished()))} ${icon('route')}</button>`
     }</div>`;
     if (tab === 'compare') {
       const scene = story(a);
@@ -1063,11 +1243,12 @@ function verdict() {
         if (view !== currentView) return;
       }
       const before = state.cases;
+      const current = chapterFor(state);
       const r = await api('submit', decision);
       session(key, null);
       session(noteKey, null);
       setState(r.state);
-      result(r, before, decision.reason);
+      result(r, before, decision.reason, current);
     } catch (e) {
       if (view === currentView) errorArea.textContent = e.message;
       else toast(e.message);
@@ -1076,7 +1257,7 @@ function verdict() {
     }
   };
 }
-function result(r, before, reason) {
+function result(r, before, reason, current) {
   const v = r.result;
   const unlocked = state.cases.find(
     (c) => c.unlocked && before.some((x) => x.id === c.id && !x.unlocked)
@@ -1091,13 +1272,12 @@ function result(r, before, reason) {
         : 'Investigasi lulus';
   mix.cue(r.firstFinish ? 'campaign' : v.passed ? 'passed' : 'failed');
   modal(
-    r.firstFinish ? 'Seluruh kasus tuntas' : v.passed ? 'Kasus selesai' : 'Perlu ditinjau',
+    r.firstFinish ? 'Lima laporan selesai' : v.passed ? 'Kasus selesai' : 'Perlu ditinjau',
     'Hasil investigasi #' + r.runId,
     `
-  ${r.firstFinish ? victory(state) : ''}
-  <div class="caseMeter closedCase"><progress aria-label="Progres kasus" value="1" max="1"></progress><b>Laporan terkirim · 100%</b></div><div class="outcome"><div class="face player ${v.passed ? '' : 'react'}"></div><div><strong>${summary}</strong><p>${escape(r.ending)}</p></div></div>
-  ${unlocked ? '<h3>' + escape(unlocked.title) + '</h3>' + caseArt(unlocked, 'Baru') : ''}
-   ${evaluationHtml(v, reason)}
+  ${v.passed && (unlocked || r.firstFinish) ? chapterResult(unlocked, current, hasBox()) : ''}
+  <div class="outcome"><div class="face player ${v.passed ? '' : 'react'}"></div><div><strong>${summary}</strong><p>${escape(r.ending)}</p></div></div>
+   <details class="grading" ${v.passed ? '' : 'open'}><summary>Nilai ${v.score}/100 · Lihat ulasan</summary>${evaluationHtml(v, reason)}</details>
 <p class="muted">${v.passed ? 'Laporan tersimpan di jurnal.' : 'Ulangi kasus dari papan misi.'} XP bertambah saat skor terbaik meningkat.</p>
   <div class="modal-actions">
    <a class="button secondary" href="api/report?id=${r.runId}" download>${icon('download')} Unduh laporan TXT</a>
@@ -1105,7 +1285,6 @@ function result(r, before, reason) {
   </div>`,
     true
   );
-  if (r.firstFinish) countScore($('campaignScore'), state.campaign.total);
 }
 function finale(page) {
   if (page === 'office') return closeModal();
@@ -1117,7 +1296,13 @@ function finale(page) {
   }
 }
 function profile() {
-  modal('Identitas investigator', 'Profil personel', personnel(state));
+  modal(
+    'Identitas investigator',
+    'Profil personel',
+    (finished() ? '<div class="promotion">Ketua Operasi · Segel Merah</div>' : '') +
+      personnel(state) +
+      '<button class="button secondary" data-operation="story">Operasi Segel Merah →</button>'
+  );
 }
 function tutorial(step = 1) {
   const page = tutorialPage(step, !!state.active);
@@ -1128,23 +1313,24 @@ function help() {
     step = guidance();
   modal(
     'Cara bermain',
-    a ? a.title : 'Mulai dari papan misi',
+    a ? a.title : 'Operasi Segel Merah',
     `
-  <p>${escape(a ? story(a).hook : 'Pilih kasus, lalu cari tahu apa yang sebenarnya terjadi.')}</p>
+  <p>${escape(a ? story(a).hook : 'Uji tuduhan terhadap Sari. Kumpulkan lima laporan dan amankan surat di Peti 17.')}</p>
   <button class="button primary" data-travel="${step.target}">${escape(route(a, step))} →</button>
-  <p><strong>Shift teknisi.</strong> Klik Jaringan untuk memasang kabel, Log untuk menyusun waktu dan Berkas untuk mencocokkan salinan. Buka tab Konsol lalu ketik <b>bantuan</b>. Ketiga tugas ini opsional dan progresnya tersimpan di peramban ini.</p>
-   <button class="button secondary" data-travel="network" data-tech>Ke Terminal Jaringan →</button>
-   <ol class="guide-steps">
+  <p><b>Jalan</b> · WASD atau klik lantai. <b>E</b> · Gunakan benda. <b>P</b> · Peta. <b>Esc</b> · Tutup.</p>
+  <p>Klik monitor lalu pilih <b>Bukti kasus</b>. Untuk menyalakan CCTV, buka <b>Pasang kabel</b> di Terminal Jaringan.</p>
+  <button class="button secondary" data-travel="rack">Pasang kabel →</button>
+  <details><summary>Langkah investigasi</summary><ol class="guide-steps">
     <li><strong>Tanya saksi.</strong> Klik pertanyaan atau tekan nomor pilihan. Sesudah mendengar jawabannya, klik tombol kuning untuk melanjutkan.</li>
     <li><strong>Cari tiga bukti.</strong> Klik nama bukti. Coba pilih baris yang penting, lalu tekan <b>Analisis &amp; catat temuan</b>. Kamu boleh kembali ke saksi untuk menanyakan bukti itu.</li>
     <li><strong>Bandingkan.</strong> Baca dua catatan berdampingan. Apa yang sama? Apa yang berbeda? Papan hubungan dan latihan boleh dilewati.</li>
     <li><strong>Putuskan.</strong> Pilih kesimpulan, centang bukti, pilih tindakan dan tulis alasan. Skor ${state.passScore} membuka kasus berikutnya.</li>
   </ol>
-  <p>Klik petunjuk kuning di kiri atas untuk berjalan otomatis ke depan meja. Jika berjalan sendiri, berdirilah di tanda lantai dan tekan E. Gunakan panah atau WASD untuk berjalan. Esc menutup jendela.</p>
+  </details>
   <button class="button secondary" data-tour="1">Coba latihan singkat</button>
   <p>Lulus semua ${state.cases.length} kasus untuk membuka sertifikat di profil. Predikat mengikuti rata-rata nilai terbaik. Mulai 80 mendapat Sangat Baik, 90 Istimewa, dan 100 Sempurna.</p>
-  <h3>Kamus forensik</h3>
-  <div class="glossary">${Object.keys(glossary).map(explain).join(' ')}</div>
+  <details><summary>Kamus forensik</summary>
+  <div class="glossary">${Object.keys(glossary).map(explain).join(' ')}</div></details>
   <p class="muted">Semua kejadian kasus menggunakan waktu Jakarta (WIB). Latihan tidak mengubah skor kasus.</p>`
   );
 }
@@ -1152,6 +1338,22 @@ $('modalContent').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.matches('[type=submit],#sampleData,[data-term],[data-token],[data-line]')) return;
   action(b, async () => {
+    if (b.dataset.operation === 'rescue') return rescue();
+    if (b.dataset.operation === 'finish') return finishStory();
+    if (b.dataset.operation === 'story') return showStory();
+    if (b.dataset.room) {
+      closeModal();
+      enterRoom(b.dataset.room);
+      return;
+    }
+    if (
+      b.dataset.travel === 'camera' &&
+      world.roomId === 'studio' &&
+      world.nearest()?.id === 'camera'
+    ) {
+      openCamera();
+      return;
+    }
     if (b.dataset.travel) {
       goTo(b.dataset.travel, b.hasAttribute('data-tech'));
       return;
@@ -1251,7 +1453,10 @@ $('modalContent').addEventListener('click', (e) => {
 });
 api('state')
   .then((s) => {
-    if (!state) setState(s, true);
+    if (!state) {
+      setState(s, true);
+      if (!local('intro-v2-' + s.user.id)) showStory();
+    }
   })
   .catch((e) => {
     if (e.status !== 401) $('authError').textContent = e.message;

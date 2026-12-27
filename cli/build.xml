@@ -1,0 +1,35 @@
+<project name="CyberCase-CLI" default="run" basedir="..">
+  <!-- Target ini berdiri sendiri dan tidak memasukkan driver SQLite ke WAR. -->
+  <property name="out" location="build/cli"/>
+  <property name="driver" location="${out}/sqlite.jar"/>
+  <property name="data" location="cli/data"/>
+  <path id="libs">
+    <fileset dir="lib" includes="jackson-*.jar"/>
+    <pathelement location="${driver}"/>
+    <pathelement location="${out}/classes"/>
+  </path>
+  <target name="compile">
+    <mkdir dir="${out}/classes"/>
+    <get src="https://repo.maven.apache.org/maven2/org/xerial/sqlite-jdbc/3.49.1.0/sqlite-jdbc-3.49.1.0.jar"
+         dest="${driver}" skipexisting="true"/>
+    <checksum file="${driver}" algorithm="SHA-256" property="sqlite.hash"/>
+    <fail message="Unduhan SQLite JDBC tidak cocok. Periksa build/cli/sqlite.jar.">
+      <condition><not><equals arg1="${sqlite.hash}" arg2="5c8609d2ca341deb8c6f71778974b5ba4995c7d32d7c7c89d9392a3e72c39291"/></not></condition>
+    </fail>
+    <javac destdir="${out}/classes" encoding="UTF-8" release="17" includeantruntime="false" classpathref="libs">
+      <src path="src/java"/>
+      <src path="cli/src"/>
+      <include name="id/cybercase/cli/**"/>
+      <include name="id/cybercase/domain/**"/>
+      <include name="id/cybercase/infra/Json.java"/>
+    </javac>
+  </target>
+  <target name="run" depends="compile">
+    <java classname="id.cybercase.cli.MainApp" classpathref="libs" fork="true" failonerror="true">
+      <arg value="${data}"/>
+    </java>
+  </target>
+  <target name="test" depends="compile">
+    <java classname="id.cybercase.cli.DemoTest" classpathref="libs" fork="true" failonerror="true"/>
+  </target>
+</project>

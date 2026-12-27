@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" preserveAspectRatio="xMidYMax slice">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0c1935"/><stop offset=".63" stop-color="#26617f"/><stop offset=".82" stop-color="#bf7996"/><stop offset="1" stop-color="#fcb378"/></linearGradient>
+<pattern id="windows" width="46" height="41" patternUnits="userSpaceOnUse"><path fill="#42648d" d="M8 10h5v7H8zm16 0h5v7h-5zM12 28h5v7h-5z"/><path fill="#ffcb86" d="M30 28h7v6h-7z"/></pattern>
+<pattern id="stars" width="223" height="99" patternUnits="userSpaceOnUse"><path fill="#aaddeb" d="M32 17h2v2h-2zM211 22h2v2h-2zM147 61h3v3h-3zM85 96h2v2h-2z"/></pattern>
+<path id="skyline" d="M0 450V318h44v25h25v-76h52v111h28v-43h51v-47h41v60h32v-33h26v-42h9v-26h3v26h19v58h65v17h47v-38h22v39h57v-55h45v-24h60v68h44v-27h57v-71h12v-13h12v-40h4v40h21v13h14v89h42v-56h70v47h33v-86h35v216Z"/></defs>
+<path fill="url(#sky)" d="M0 0h960v450H0z"/><path fill="url(#stars)" d="M0 0h960v301H0z"/>
+<circle cx="766" cy="101" r="71" fill="#ff9d7520"/><circle cx="766" cy="101" r="58" fill="#ff867520"/><circle cx="766" cy="101" r="45" fill="#ffe1aa"/>
+<path fill="#4e7591" d="M647 121h118v4H647zM794 95h145v4H794zM532 144h245v4H532z"/>
+<use href="#skyline" fill="#15233d"/><use href="#skyline" fill="url(#windows)" opacity=".6"/><path fill="#091224" d="M0 450V356h118v44h69v-35h59v27h109v-39h62v58h121v-23h49v-42h78v25h40v-15h66v60h48v-40h67v-38h74v112z"/></svg>

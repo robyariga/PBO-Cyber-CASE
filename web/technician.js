@@ -28,6 +28,7 @@ export function cables(host, done, cue) {
   const sockets = (side) => [...host.querySelectorAll('[data-side="' + side + '"]')];
   const status = (message) => (host.querySelector('.feedback').textContent = message);
   function start() {
+    host.querySelector('.techResult')?.remove();
     ports = shuffle(['10', '20', '30', '90']);
     if (ports.join('') === '10203090') ports.reverse();
     links = [null, null, null];
@@ -110,7 +111,7 @@ export function cables(host, done, cue) {
         render('Kabel dilepas. Pilih perangkat untuk memasang kembali.');
       } else status('Pilih perangkat di kiri terlebih dahulu.');
     };
-    render('Seret kabel atau klik perangkat lalu port dengan VLAN yang sama. Satu port tidak dipakai.');
+    render('Cocokkan nomor VLAN. Klik kiri lalu kanan, atau seret kabel.');
   }
   function suppress(e) {
     e.stopPropagation();
@@ -163,7 +164,11 @@ export function cables(host, done, cue) {
     host.querySelector('.wires').innerHTML = links
       .map((port, i) => {
         const end =
-          drag?.i === i && drag.end ? drag.end : port !== null ? center(sockets('right')[port]) : null;
+          drag?.i === i && drag.end
+            ? drag.end
+            : port !== null
+              ? center(sockets('right')[port])
+              : null;
         if (!end) return '';
         const a = center(sockets('left')[i]),
           x = a.x - frame.x,
@@ -197,6 +202,7 @@ export function cables(host, done, cue) {
   }
   function test() {
     if (links.includes(null) || won) return;
+    host.querySelector('.techResult')?.remove();
     attempts++;
     const results = matches(links, ports);
     won = results.every(Boolean);
@@ -230,7 +236,9 @@ export function cables(host, done, cue) {
 // Waktu perangkat = waktu acuan + selisih jam perangkat.
 export const referenceTime = (event) => event.time - event.offset;
 function clock(t) {
-  return '02:' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  return (
+    '02:' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0')
+  );
 }
 export function timeline(host, done, cue) {
   const offset = 5 + Math.floor(Math.random() * 12),
@@ -266,7 +274,9 @@ export function timeline(host, done, cue) {
   host.querySelector('[data-reset]').onclick = () => timeline(host, done, cue);
   check.onclick = () => {
     const ordered = selected.map((i) => rows[i]);
-    const swap = ordered.findIndex((r, i) => i > 0 && referenceTime(r) < referenceTime(ordered[i - 1]));
+    const swap = ordered.findIndex(
+      (r, i) => i > 0 && referenceTime(r) < referenceTime(ordered[i - 1])
+    );
     if (swap !== -1) {
       msg.textContent =
         ordered[swap].device +
@@ -278,7 +288,8 @@ export function timeline(host, done, cue) {
     }
     buttons.forEach((b) => (b.disabled = true));
     check.disabled = true;
-    msg.textContent = 'Sinkron! Waktu acuan ' + ordered.map((r) => clock(referenceTime(r))).join(' → ');
+    msg.textContent =
+      'Sinkron! Waktu acuan ' + ordered.map((r) => clock(referenceTime(r))).join(' → ');
     done();
   };
 }

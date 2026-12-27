@@ -1,15 +1,7 @@
-import { paintExpandedOffice } from './floor.js?v=office5';
+import { paintExpandedOffice } from './floor.js?v=v2';
 import { paintOffice25D, drawCharacter25D } from './visuals25.js?v=gerak5';
 
-import {
-  W,
-  H,
-  spawn,
-  canStand,
-  findRoute,
-  restorePosition,
-  slide,
-} from './navigation.js?v=office5';
+import { W, H, spawn, mainFloor } from './navigation.js?v=v2';
 import {
   OBJECTS,
   INTERACTION_RADIUS,
@@ -17,7 +9,8 @@ import {
   LOUNGE_TOP,
   interactionDistance,
   hit,
-} from './office.js?v=office5';
+} from './office.js?v=v2';
+import { rooms, paintRoom, roomLights } from './rooms.js?v=v2';
 export { OBJECTS };
 
 const staff = OBJECTS.filter((o) => o.kind === 'npc').map((o) => ({
@@ -50,11 +43,10 @@ export class World {
     for (const ctx of [this.ctx, this.background.getContext('2d')])
       ctx.setTransform(1672 / W, 0, 0, 1176 / H, 0, 0);
     paintOffice25D(this.background.getContext('2d'));
+    this.roomId = 'office';
     this.officeArt = new Image();
     this.officeArt.onload = () => {
-      const ctx = this.background.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      paintExpandedOffice(ctx, this.officeArt);
+      this.paintRoom();
     };
     this.officeArt.onerror = () =>
       this.callbacks.toast(
@@ -112,7 +104,7 @@ export class World {
     });
     canvas.addEventListener('pointermove', (e) => {
       const p = this.point(e);
-      this.hover = OBJECTS.find((o) => this.hit(o, p)) || null;
+      this.hover = this.objects.find((o) => this.hit(o, p)) || null;
       canvas.style.cursor = this.hover ? 'pointer' : 'crosshair';
     });
     canvas.addEventListener('pointerleave', () => (this.hover = null));
@@ -120,7 +112,7 @@ export class World {
       if (!this.enabled || blocked()) return;
       canvas.focus();
       const p = this.point(e),
-        obj = OBJECTS.find((o) => this.hit(o, p));
+        obj = this.objects.find((o) => this.hit(o, p));
       if (obj) this.go(obj.x, obj.y, obj);
       else this.go(p.x, p.y);
     });
@@ -163,6 +155,29 @@ export class World {
     };
     requestAnimationFrame(frame);
   }
+  get objects() {
+    return rooms[this.roomId]?.objects ?? OBJECTS;
+  }
+  get floor() {
+    return rooms[this.roomId]?.floor ?? mainFloor;
+  }
+  paintRoom() {
+    if (!this.officeArt.naturalWidth) return;
+    const ctx = this.background.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    if (this.roomId === 'office') paintExpandedOffice(ctx, this.officeArt);
+    else paintRoom(ctx, this.officeArt, this.roomId);
+  }
+  enter(id, position) {
+    this.roomId = id;
+    this.hover = null;
+    this.stop();
+    const dest = position ?? rooms[id]?.spawn ?? spawn;
+    this.setPosition(dest.x, dest.y);
+    this.player.dir = 3;
+    this.paintRoom();
+    this.lastFrame = 0;
+  }
   point(e) {
     const b = this.canvas.getBoundingClientRect();
     return { x: ((e.clientX - b.left) * W) / b.width, y: ((e.clientY - b.top) * H) / b.height };
@@ -179,15 +194,15 @@ export class World {
   }
   setPosition(x, y) {
     this.stop();
-    Object.assign(this.player, restorePosition(x, y));
+    Object.assign(this.player, this.floor.restorePosition(x, y));
   }
   free(x, y) {
-    return canStand(x, y);
+    return this.floor.canStand(x, y);
   }
   nearest(p = this.player) {
     let best = null,
       d = INTERACTION_RADIUS;
-    for (const o of OBJECTS) {
+    for (const o of this.objects) {
       const dist = interactionDistance(o, p);
       if (dist < d) {
         d = dist;
@@ -250,7 +265,7 @@ export class World {
           return point.x === target.x && point.y === target.y;
         }
       : null;
-    this.path = findRoute(this.player, { x, y }, arrived);
+    this.path = this.floor.findRoute(this.player, { x, y }, arrived);
     if (!this.path.length) {
       this.stop();
       this.callbacks.toast('Jalur terhalang. Coba titik lantai di dekatnya.');
@@ -278,7 +293,7 @@ export class World {
     const move = (vx, vy) => {
       const x = p.x,
         y = p.y;
-      slide(p, vx, vy);
+      this.floor.slide(p, vx, vy);
       const ax = p.x - x,
         ay = p.y - y,
         d = Math.hypot(ax, ay);
@@ -289,6 +304,7 @@ export class World {
       this.callbacks.move(p);
       return true;
     };
+    if (dx || dy || this.path.length) this.hover = null;
     if (dx || dy) {
       const distance = Math.hypot(dx, dy);
       move((dx * budget) / distance, (dy * budget) / distance);
@@ -404,22 +420,28 @@ export class World {
     const c = this.ctx;
     c.clearRect(0, 0, W, H);
     c.drawImage(this.background, 0, 0, W, H);
-    if (this.enabled && this.completed) this.drawTrophy(c);
+    const annex = this.roomId !== 'office';
+    if (annex) roomLights(c, this.roomId, this.reduceMotion ? 0 : this.time, this.modules);
+    if (!annex && this.enabled && this.completed) this.drawTrophy(c);
     // Lampu di bingkai monitor menyala saat modul teknisi selesai.
-    for (const [id, x, y] of [
-      ['logs', 301, 350],
-      ['network', 809, 367],
-      ['files', 311, 636],
-    ]) {
-      if (!this.modules?.has(id)) continue;
-      c.save();
-      c.shadowColor = '#62ffc1';
-      c.shadowBlur = 10;
-      for (let i = 0; i < 3; i++) this.rect(c, x - 6 * i, y, 4, 3, '#76ffbc');
-      c.restore();
-    }
+    if (!annex)
+      for (const [id, x, y] of [
+        ['logs', 301, 350],
+        ['network', 809, 367],
+        ['files', 311, 636],
+      ]) {
+        if (!this.modules?.has(id)) continue;
+        c.save();
+        c.shadowColor = '#62ffc1';
+        c.shadowBlur = 10;
+        for (let i = 0; i < 3; i++) this.rect(c, x - 6 * i, y, 4, 3, '#76ffbc');
+        c.restore();
+      }
     // Gambar dari belakang ke depan menurut posisi kaki, lalu tutup bagian di balik monitor.
-    const chars = [...staff, { ...this.player, sprite: 0, player: true, coat: '#568f9e' }];
+    const chars = [
+      ...(annex ? [] : staff),
+      { ...this.player, sprite: 0, player: true, coat: '#568f9e' },
+    ];
     chars
       .sort((a, b) => a.y - b.y)
       .forEach((p) =>
@@ -432,9 +454,9 @@ export class World {
           reduced: this.reduceMotion,
         })
       );
-    this.drawForeground(c);
+    if (!annex) this.drawForeground(c);
     const near = this.enabled && !this.callbacks.blocked() ? this.nearest() : null;
-    for (const o of OBJECTS) {
+    for (const o of this.objects) {
       if (near?.id === o.id || (!near && this.hover?.id === o.id)) {
         const [x, y, w, h] = o.kind === 'npc' ? [o.x - 26, o.y - 96, 52, 100] : o.box;
         const size = Math.min(w * 0.25, 16);
@@ -459,8 +481,14 @@ export class World {
     if (!this.path.length && !this.callbacks.blocked()) {
       const dock = this.hover?.front
         ? this.hover
-        : OBJECTS.find((o) => o.id === this.quest && o.front);
-      if (dock && dock !== near) {
+        : this.objects.find((o) => o.id === this.quest && o.front);
+      if (
+        dock &&
+        dock !== near &&
+        (Math.abs(dock.x - this.player.x) > 32 ||
+          this.player.y < dock.y ||
+          this.player.y > dock.y + 100)
+      ) {
         c.save();
         c.translate(dock.x, dock.y);
         c.globalAlpha = this.reduceMotion ? 0.74 : 0.72 + Math.sin(this.time * 3) * 0.16;
@@ -500,6 +528,7 @@ export class World {
       c.stroke();
       c.restore();
     }
+    if (annex) return;
     // Matikan denyut cahaya saat pemain memilih pengurangan gerak.
     if (this.officeArt.naturalWidth && !this.reduceMotion) {
       c.save();

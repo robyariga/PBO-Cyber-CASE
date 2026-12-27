@@ -1,3 +1,4 @@
+import { chapters } from './operation.js?v=v2';
 import { route, story, titleOf, contextNote } from './path.js?v=gerak5';
 import { greetings } from './greetings.js?v=gerak5';
 import { escape, explain, dialogueWords, wordDelay } from './guide.js?v=gerak5';
@@ -47,15 +48,15 @@ export function personnel(s) {
   <div class="modal-actions"><button class="button primary" data-finale="badges">Lencana & rekap belajar</button>${s.campaign.complete ? '<button class="button primary" data-finale="recap">Penghargaan & sertifikat</button>' : ''}<a class="button secondary" href="riwayat">Riwayat laporan</a><button class="button danger" data-logout>Keluar akun</button></div>`;
 }
 
-export function folders(state, modal, caseArt) {
+export function folders(state, modal, caseArt, epilogue = 'Buka segel merah') {
   let pick = state.cases.findIndex((c) =>
     state.active ? c.id === state.active.caseId : c.unlocked && c.bestScore < state.passScore
   );
   if (pick < 0) pick = 0;
   modal(
-    'Papan misi',
-    'Unit Forensik Digital • Jakarta',
-    `<div class="fileset"><div class="fileIndex">${state.cases
+    'Segel Merah',
+    'Lima bab • satu penyelidikan',
+    `<button class="button secondary" data-operation="${state.campaign.complete ? 'finish' : 'story'}">${state.campaign.complete ? escape(epilogue) : 'Pesan tentang Sari'} →</button><div class="fileset"><div class="fileIndex">${state.cases
       .map(
         (c, i) =>
           `<button data-file="${i}"><small>${String(i + 1).padStart(2, '0')}</small>${escape(c.title)} ${icon(!c.unlocked ? 'lock' : c.bestScore >= state.passScore ? 'check' : 'right', 18)}</button>`
@@ -84,7 +85,7 @@ export function folders(state, modal, caseArt) {
             : 'Raih ' + state.passScore + ' poin untuk lulus.';
     $('folio').innerHTML =
       `${caseArt(c, c.bestScore >= state.passScore ? 'LULUS' : '')}<div class="folderText">
-   <small>${escape(c.subtitle)}</small><h3>${escape(c.title)}</h3><p>${escape(story(c).hook)}</p>${c.id === 'case-2' ? `<small class="deviceInfo">${escape(contextNote(c.id))}</small>` : ''}
+   <small>${escape(c.subtitle)}</small><h3>${escape(c.title)}</h3><p>${escape(!c.unlocked ? 'Lanjutkan penyelidikan untuk membuka bab ini.' : c.bestScore >= state.passScore ? chapters[c.id].fact : chapters[c.id].lead)}</p>${c.id === 'case-2' ? `<small class="deviceInfo">${escape(contextNote(c.id))}</small>` : ''}
    <div><strong>${caption}</strong><button class="button primary" data-start="${escape(c.id)}" ${disabled ? 'disabled' : ''}>
    ${!c.unlocked ? 'Terkunci' : active ? 'Lanjutkan' : disabled ? 'Kasus lain aktif' : c.bestScore ? 'Ulangi kasus' : 'Mulai penyelidikan'} ${icon(disabled ? 'lock' : 'right')}</button></div></div>`;
   }
@@ -99,7 +100,19 @@ export function folders(state, modal, caseArt) {
 }
 // Pertanyaan mengikuti bukti dan dialog yang tercatat di server.
 // Memutar ulang jawaban hanya mengganti teks dan suara di browser.
-export function conversation({ id, get, modal, close, api, update, mix, pref, toast, guidance, goTo }) {
+export function conversation({
+  id,
+  get,
+  modal,
+  close,
+  api,
+  update,
+  mix,
+  pref,
+  toast,
+  guidance,
+  goTo,
+}) {
   const a = get().active;
   const initials = a?.desk.turns.filter((t) => t.npc === id) || [];
   const welcome = !a ? 2 : !initials.length ? 0 : Object.keys(a.questions[id]).length ? 1 : 3;
