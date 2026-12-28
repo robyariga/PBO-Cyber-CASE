@@ -3,6 +3,7 @@ package id.cybercase.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import id.cybercase.domain.*;
 import id.cybercase.infra.Json;
+import id.cybercase.infra.MariaDBCaseRepository;
 import id.cybercase.service.*;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -19,10 +20,13 @@ public final class GameServlet extends HttpServlet {
   private static final Logger LOG = Logger.getLogger(GameServlet.class.getName());
   private AuthService auth;
   private GameSession game;
+  private IncidentService incident;
   private final Map<String, ArrayDeque<Long>> attempts = new HashMap<>();
 
   @Override
   public void init() throws ServletException {
+    incident = new IncidentService((MariaDBCaseRepository)
+        getServletContext().getAttribute("caseRepository"));
     auth = (AuthService) getServletContext().getAttribute("authService");
     game = (GameSession) getServletContext().getAttribute("gameSession");
     if (auth == null || game == null) {
@@ -71,6 +75,15 @@ public final class GameServlet extends HttpServlet {
 
     Investigator investigator = requireInvestigator(request);
     switch (path) {
+      case "/incident":
+        json(response, 200, incident.state(investigator));
+        break;
+      case "/incident-report":
+        String text = incident.report(investigator);
+        response.setContentType("text/plain;charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment; filename=CyberCase-Sesi-Kedua.txt");
+        response.getWriter().write(text);
+        break;
       case "/state":
         json(response, 200, game.state(investigator));
         break;
@@ -119,6 +132,12 @@ public final class GameServlet extends HttpServlet {
     Investigator investigator = requireInvestigator(request);
     Object result;
     switch (path) {
+      case "/incident":
+        if (!data.path("score").isIntegralNumber() || !data.path("score").canConvertToInt())
+          throw new ApiException(400, "Titik simpan tidak valid.");
+        result = incident.play(investigator, data.path("score").intValue(),
+            field(data, "step", 30), field(data, "action", 60));
+        break;
       case "/logout":
         auth.logout(cookie(request));
         HttpSession session = request.getSession(false);

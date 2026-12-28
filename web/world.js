@@ -10,7 +10,7 @@ import {
   interactionDistance,
   hit,
 } from './office.js?v=v2';
-import { rooms, paintRoom, roomLights } from './rooms.js?v=v2';
+import { rooms, paintRoom, roomLights } from './rooms.js?v=03';
 export { OBJECTS };
 
 const staff = OBJECTS.filter((o) => o.kind === 'npc').map((o) => ({
@@ -50,7 +50,7 @@ export class World {
     };
     this.officeArt.onerror = () =>
       this.callbacks.toast(
-        'Gambar kantor tidak dapat dimuat. Periksa file game lalu jalankan ulang.'
+        'Gambar kantor tidak dapat dimuat. Periksa file game lalu jalankan ulang.',
       );
     this.officeArt.src = new URL('office-25d.png', import.meta.url).href;
     this.walkSheet = new Image();
@@ -156,10 +156,10 @@ export class World {
     requestAnimationFrame(frame);
   }
   get objects() {
-    return rooms[this.roomId]?.objects ?? OBJECTS;
+    return rooms[this.roomId]?.objects ?? this.officeObjects ?? OBJECTS;
   }
   get floor() {
-    return rooms[this.roomId]?.floor ?? mainFloor;
+    return rooms[this.roomId]?.floor ?? this.officeFloor ?? mainFloor;
   }
   paintRoom() {
     if (!this.officeArt.naturalWidth) return;
@@ -219,7 +219,7 @@ export class World {
       interactionDistance(o, this.player) >= INTERACTION_RADIUS
     ) {
       this.callbacks.toast(
-        'Dekati meja atau petugas, lalu tekan E. Kamu juga bisa langsung mengekliknya.'
+        'Dekati meja atau petugas, lalu tekan E. Kamu juga bisa langsung mengekliknya.',
       );
       return;
     }
@@ -334,7 +334,7 @@ export class World {
     const near = this.nearest();
     this.callbacks.hint(near);
     this.callbacks.room(
-      p.x < 420 ? '01 — FORENSIK' : p.x < 820 ? '02 — ANALISIS' : '03 — JARINGAN DAN MISI'
+      p.x < 420 ? '01 — FORENSIK' : p.x < 820 ? '02 — ANALISIS' : '03 — JARINGAN DAN MISI',
     );
   }
   rect(c, x, y, w, h, color) {
@@ -352,15 +352,15 @@ export class World {
     let mask;
     if (y < 340 && x <= 445) {
       mask = this.logsMask ??= new Path2D(
-        'M71 349 L78 342 H92 L94 316 L117 293 L140 304 L143 322 H148 V300 L229 292 L315 299 V345 H323 V312 L382 306 V347 L403 335 L429 349 V366 H71 Z'
+        'M71 349 L78 342 H92 L94 316 L117 293 L140 304 L143 322 H148 V300 L229 292 L315 299 V345 H323 V312 L382 306 V347 L403 335 L429 349 V366 H71 Z',
       );
     } else if (y >= 536 && y < 634 && x >= 55 && x < 499) {
       mask = this.filesMask ??= new Path2D(
-        'M85 548 V518 H138 V480 L228 469 L325 476 V520 L355 510 L340 490 L344 474 L367 463 L400 486 V543 H414 V497 H470 V548 Z'
+        'M85 548 V518 H138 V480 L228 469 L325 476 V520 L355 510 L340 490 L344 474 L367 463 L400 486 V543 H414 V497 H470 V548 Z',
       );
     } else if (y >= 280 && y < NETWORK_TOP && x >= 570 && x <= 860) {
       mask = this.networkMask ??= new Path2D(
-        'M594 365 V337 H607 V310 H648 V337 H656 V291 L741 299 L743 299 L820 315 V338 H830 L837 365 Z'
+        'M594 365 V337 H607 V310 H648 V337 H656 V291 L741 299 L743 299 L820 315 V338 H830 L837 365 Z',
       );
     } else if (y >= 560 && y < LOUNGE_TOP && x >= 790 && x <= 1030) {
       // Siluet sandaran kiri, tanaman di atas meja, dan sandaran kanan pada gambar kantor.
@@ -412,7 +412,7 @@ export class World {
     art.forEach((row, j) =>
       [...row].forEach((pixel, i) => {
         if (colors[pixel]) this.rect(brush, 2 + i * 2, j * 2, 2, 2, colors[pixel]);
-      })
+      }),
     );
     c.drawImage(sprite, x - 2, y);
   }
@@ -439,7 +439,9 @@ export class World {
       }
     // Gambar dari belakang ke depan menurut posisi kaki, lalu tutup bagian di balik monitor.
     const chars = [
-      ...(annex ? [] : staff),
+      ...this.objects
+        .filter((o) => o.kind === 'npc')
+        .map((o) => ({ ...staff.find((n) => n.id === o.id), ...o })),
       { ...this.player, sprite: 0, player: true, coat: '#568f9e' },
     ];
     chars
@@ -452,7 +454,7 @@ export class World {
           sprites: this.sprites,
           walkSheet: this.walkSheet,
           reduced: this.reduceMotion,
-        })
+        }),
       );
     if (!annex) this.drawForeground(c);
     const near = this.enabled && !this.callbacks.blocked() ? this.nearest() : null;
@@ -548,7 +550,7 @@ export class World {
       }
       c.restore();
     }
-    if (!this.reduceMotion && this.officeArt.naturalWidth) {
+    if (!annex && !this.reduceMotion && this.officeArt.naturalWidth) {
       c.save();
       c.globalCompositeOperation = 'screen';
       // Lampu aktivitas server dan garis pemindai pada layar log.

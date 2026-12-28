@@ -40,6 +40,9 @@ public final class MariaDBCaseRepository implements CaseRepository {
 
   public void seedCases() {
     transaction(() -> {
+      // Urutan nol khusus cerita bersambung. Kasus lepas selalu berurutan positif.
+      update(resource("/database/insert-case.sql"), STORY, 0,
+          Json.write(Map.of("id", STORY, "title", "Sesi Kedua", "order", 0)));
       for (JsonNode content : Json.read(resource("/database/seed.json"))) {
         update(
             resource("/database/insert-case.sql"),
@@ -58,7 +61,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
     for (JsonNode content : Json.read(resource("/database/seed.json"))) {
       defaults.put(content.path("id").asText(), content.toString());
     }
-    return query("SELECT id,content_json,SHA2(content_json,256) FROM cases ORDER BY sort_order",
+    return query("SELECT id,content_json,SHA2(content_json,256) FROM cases WHERE sort_order>0 ORDER BY sort_order",
         row -> ORIGINAL_CASES.contains(row.getString(3))
             ? defaults.getOrDefault(row.getString(1), row.getString(2))
             : row.getString(2));
@@ -66,7 +69,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
 
   @Override
   public Optional<String> findCaseContent(String caseId) {
-    return query("SELECT content_json FROM cases WHERE id=?", row -> row.getString(1), caseId)
+    return query("SELECT content_json FROM cases WHERE id=? AND sort_order>0", row -> row.getString(1), caseId)
         .stream()
         .findFirst();
   }
@@ -75,6 +78,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   public void saveCaseContent(String caseId, int order, String json) {
     JsonNode content = Json.read(json);
     if (caseId == null
+        || STORY.equals(caseId)
         || caseId.isBlank()
         || order < 1
         || content == null
@@ -95,7 +99,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
 
   @Override
   public boolean deleteCaseContent(String caseId) {
-    return update("DELETE FROM cases WHERE id=?", caseId) > 0;
+    return update("DELETE FROM cases WHERE id=? AND sort_order>0", caseId) > 0;
   }
 
   @Override
@@ -173,14 +177,32 @@ public final class MariaDBCaseRepository implements CaseRepository {
     update("UPDATE users SET x=?,y=? WHERE id=?", x, y, userId);
   }
 
+  private static final String STORY = "sesi-kedua-03";
+
+  // Skor kasus ini adalah titik simpan yang selalu bertambah (termasuk tiap kabel).
+  // UPDATE bersyarat melindungi progres jika dua tab menjawab bersamaan.
+  public int storyScore(long userId) {
+    return query("SELECT best_score FROM progress WHERE user_id=? AND case_id=?",
+        row -> row.getInt(1), userId, STORY).stream().findFirst().orElse(0);
+  }
+
+  public boolean advanceStory(long userId, int expected, int next) {
+    return transaction(() -> {
+      update("INSERT INTO progress(user_id,case_id,best_score) VALUES(?,?,0)"
+          + " ON DUPLICATE KEY UPDATE user_id=user_id", userId, STORY);
+      return update("UPDATE progress SET best_score=? WHERE user_id=? AND case_id=? AND best_score=?",
+          next, userId, STORY, expected) == 1;
+    });
+  }
+
   @Override
   public Map<String, Integer> findBestScores(long userId) {
     Map<String, Integer> scores = new LinkedHashMap<>();
     for (Map.Entry<String, Integer> entry :
         query(
-            "SELECT case_id,best_score FROM progress WHERE user_id=?",
+            "SELECT case_id,best_score FROM progress WHERE user_id=? AND case_id<>?",
             row -> Map.entry(row.getString("case_id"), row.getInt("best_score")),
-            userId)) {
+            userId, STORY)) {
       scores.put(entry.getKey(), entry.getValue());
     }
     return scores;

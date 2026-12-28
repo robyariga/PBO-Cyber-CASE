@@ -18,23 +18,34 @@ function device(id, name, x, width, top, bottom, icon) {
 function room(name, objects) {
   const spawn = { x: 568, y: 529 };
   const obstacles = { left: [30, 590, 164, 840], right: [980, 590, 1140, 840] };
+  // Sisakan lorong lebar di antara petugas, lift, dan muka semua rak.
+  const server = name === 'Ruang Server';
+  const guard = {
+    id: server ? 'raka' : 'naya',
+    name: server ? 'Raka · Petugas server' : 'Naya · Operator CCTV',
+    kind: 'npc',
+    x: 770,
+    y: 628,
+    box: [752, 540, 36, 88],
+  };
+  obstacles.guard = [750, 600, 790, 634];
   for (const o of objects) {
     const [x, , w] = o.box;
     obstacles[o.id] = [x, 268, x + w, o.front[2] - 7];
   }
   const floor = createFloor({ spawn, obstacles, bounds: [72, 322, 1080, 831] });
-  return { name, spawn, floor, objects: [...objects, elevator] };
+  return { name, spawn, floor, objects: [...objects, guard, elevator] };
 }
 export const rooms = {
   server: room('Ruang Server', [
-    device('backup', 'Cek salinan', 236, 224, 172, 428, 'files'),
+    device('backup', 'Arsip A', 236, 224, 172, 428, 'files'),
     device('rack', 'Pasang kabel', 576, 300, 195, 460, 'network'),
-    device('history', 'Urutkan log', 906, 216, 172, 428, 'logs'),
+    device('history', 'Jurnal server', 906, 216, 172, 428, 'logs'),
   ]),
   studio: room('Ruang CCTV', [
-    device('radio', 'Radio Naya', 208, 184, 256, 426, 'sound'),
-    device('camera', 'Rekaman CCTV', 576, 464, 155, 454, 'eye'),
-    device('manifest', 'Daftar muat', 937, 180, 222, 426, 'journal'),
+    device('radio', 'Radio ke Raka', 208, 184, 256, 426, 'sound'),
+    device('camera', 'Kamera rak', 576, 464, 155, 454, 'eye'),
+    device('manifest', 'Salinan A dan B', 937, 180, 222, 426, 'journal'),
   ]),
 };
 const cyan = '#7ef6db',
@@ -97,16 +108,30 @@ export function paintRoom(c, art, id) {
     for (let y = 477; y < 819; y += 44) r(x + 6, y, 5, 20, accent + '50');
   }
   for (const o of rooms[id].objects) {
-    if (o === elevator) continue;
+    if (o === elevator || o.kind === 'npc') continue;
     const [x, y, w, h] = o.box,
       mid = o.x;
     r(x - 10, y + h - 14, w + 22, 32, '#04091999');
     if (server && o.id !== 'rack') {
-      // Rak dari atlas kantor, dibagi menjadi dua kolom.
-      frame(x, y, w, h, '#293256');
-      c.drawImage(art, 176, 123, 149, 235, x + 6, y + 5, w - 12, h - 16);
-      frame(x + 29, y + h - 34, w - 58, 28, ink);
-      label(mid, y + h - 15, o.id === 'backup' ? 'NAS  •  02' : 'LOG  •  01');
+      // Dua kabinet utuh. Gunakan ukuran kotak objek, tanpa memotong atlas kantor.
+      const archive = o.id === 'backup';
+      const hue = archive ? cyan : '#9bbcff';
+      frame(x, y, w, h, '#41546b');
+      frame(x + 9, y + 8, w - 18, h - 17, '#0b1528');
+      label(mid, y + 36, archive ? 'NAS  /  A' : 'LOG  /  01', 18, hue);
+      for (let i = 0; i < 5; i++) {
+        const line = y + 49 + i * 37;
+        frame(x + 18, line, w - 36, 32, '#33455c');
+        for (let j = 0; j < 3; j++) {
+          const slot = x + 26 + j * 46;
+          r(slot, line + 6, 42, 19, '#0c1627');
+          r(slot + 4, line + 9, 33, 4, '#60748d');
+          for (let k = 0; k < 5; k++) r(slot + 5 + 6 * k, line + 16, 3, 5, '#29455f');
+        }
+        r(x + w - 40, line + 10, 11, 5, i === 2 ? gold : hue);
+        r(x + w - 40, line + 19, 11, 3, hue);
+      }
+      light(mid, y + h - 6, 90, archive ? '#4deada35' : '#68adff38');
     } else if (server) {
       frame(x, y, w, h, '#4d6279');
       frame(x + 12, y + 14, w - 24, h - 32, '#151f35');
@@ -149,8 +174,14 @@ export function paintRoom(c, art, id) {
         c.drawImage(art, 300, 495, 87, 20, mid + dx, y + h - 69, 100, 22);
     } else {
       frame(x, y, w, h, '#434159');
-      if (o.id === 'manifest') c.drawImage(art, 1362, 136, 148, 249, x + 3, y + 3, w - 6, h - 8);
-      else {
+      if (o.id === 'manifest') {
+        for (let i = 0; i < 2; i++) {
+          frame(x + 10, y + 10 + 92 * i, w - 20, 84, ink);
+          label(mid, y + 45 + 92 * i, i ? 'B   02.20' : 'A   02.00', 17, i ? gold : cyan);
+          for (let j = 0; j < 11; j++)
+            r(x + 24 + 12 * j, y + 62 + 92 * i, 7, 12, i ? '#d89c58' : '#3bbba7');
+        }
+      } else {
         frame(x + 12, y + 14, w - 24, h - 30, ink);
         label(mid, y + 45, 'NAYA   /   03', 16);
         for (let j = 0; j < 29; j++) {
@@ -178,7 +209,7 @@ export function paintRoom(c, art, id) {
   c.restore();
 }
 export function roomLights(c, id, time, modules) {
-  const online = modules?.has('network');
+  const online = modules?.has('rack') || id === 'studio';
   c.save();
   if (id === 'server') {
     for (let row = 0; row < 3; row++) {
