@@ -1,4 +1,4 @@
-import { opening, alarm } from './opening.js';
+import { opening, alarm } from './opening.js?v=05';
 import { World, OBJECTS } from '../world.js?v=04';
 import { W, H, createFloor } from '../navigation.js?v=v2';
 import layout from '../office.json?v=office5' with { type: 'json' };
@@ -14,10 +14,10 @@ import {
   clues,
   latestClue,
   labels,
-} from './story.js';
-import { view, transition } from './scenes.js';
-import * as audio from './audio.js';
-import { bindPuzzle } from './puzzles.js';
+} from './story.js?v=05';
+import { view, transition } from './scenes.js?v=05';
+import * as audio from './audio.js?v=05';
+import { bindPuzzle } from './puzzles.js?v=05';
 
 const $ = (id) => document.getElementById(id),
   panel = $('panel'),
@@ -510,7 +510,7 @@ function loginScreen() {
   world.stop();
   $('gameShell').hidden = true;
   $('authScreen').hidden = false;
-  form.reset();
+  if (alreadyStarted) form.reset();
 }
 function showOpening() {
   modal('Prolog', 'Sesi Kedua', opening(audio.enabled), 'startScreen');
@@ -551,6 +551,7 @@ $('revealPass').onclick = () => {
 };
 form.onsubmit = async (e) => {
   e.preventDefault();
+  if ($('authSubmit').disabled) return;
   audio.unlock();
   alreadyStarted = true;
   $('authSubmit').disabled = true;
@@ -565,7 +566,15 @@ form.onsubmit = async (e) => {
     $('authSubmit').disabled = false;
   }
 };
-resume().catch((e) => {
-  loginScreen();
-  if (e.status !== 401) $('authError').textContent = e.message;
-});
+// Tunggu pemeriksaan sesi agar respons awal tidak menimpa proses masuk.
+export async function start() {
+  try {
+    await resume();
+  } catch (e) {
+    loginScreen();
+    if (e.status !== 401) $('authError').textContent = e.message;
+  }
+  $('authSubmit').textContent = 'Masuk';
+  $('authSubmit').disabled = false;
+  $('authToggle').disabled = false;
+}

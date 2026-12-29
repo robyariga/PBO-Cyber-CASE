@@ -1,4 +1,4 @@
-import { briefing } from './opening.js';
+import { briefing } from './opening.js?v=05';
 import { icon } from '../icons.js';
 
 const button = (action, label, css = 'go') =>

@@ -127,3 +127,21 @@ test('Semua rute antarmeja mengarahkan tombol E ke perangkat yang dipilih, sebel
       }
   }
 });
+
+test('Formulir menunggu game dan semua modul cerita memakai versi yang sama', () => {
+  const load = (name) => readFileSync(new URL('../../web/' + name, import.meta.url), 'utf8');
+  const page = load('WEB-INF/views/office.jsp');
+  assert.match(page, /id="authSubmit" disabled/);
+  assert.match(page, /id="authToggle" disabled/);
+  const [, version] = page.match(/story\/start\.js\?v=(\w+)/);
+  for (const file of readdirSync(new URL('../../web/story/', import.meta.url)).filter((name) =>
+    name.endsWith('.js'),
+  )) {
+    const source = load('story/' + file);
+    for (const [, path, v] of source.matchAll(
+      /(?:from\s+|import\()['"](\.\/[^'"]+?\.js)(?:\?v=(\w+))?['"]/g,
+    )) {
+      assert.equal(v, version, file + ' -> ' + path);
+    }
+  }
+});
