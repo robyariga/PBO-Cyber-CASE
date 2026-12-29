@@ -241,7 +241,7 @@ export class World {
     if (
       target &&
       besideWitness(this.player) &&
-      interactionDistance(target, this.player) < INTERACTION_RADIUS
+      this.nearest()?.id === target.id
     ) {
       this.interact(target);
       return;
@@ -252,9 +252,11 @@ export class World {
       ? (point) => {
           if (target.kind === 'npc')
             return (
+              // Di tepi meja, pastikan E tetap menyapa orang yang dituju.
               besideWitness(point) &&
               Math.abs(point.y - target.y) <= 23 &&
-              interactionDistance(target, point) < INTERACTION_RADIUS
+              interactionDistance(target, point) < INTERACTION_RADIUS &&
+              this.nearest(point)?.id === target.id
             );
           if (target.front)
             return (

@@ -9,8 +9,9 @@
  <link rel="stylesheet" href="<%= request.getContextPath() %>/style25.css?v=gerak5">
  <link rel="stylesheet" href="shift.css?v=gerak5">
  <link rel="stylesheet" href="explore.css?v=v2">
- <link rel="stylesheet" href="story/night.css?v=03">
- <script type="module" src="<%= request.getContextPath() %>/story/main.js?v=03"></script>
+ <link rel="stylesheet" href="story/night.css?v=04">
+ <link rel="stylesheet" href="story/opening.css?v=04">
+ <script type="module" src="<%= request.getContextPath() %>/story/main.js?v=04"></script>
 </head>
 <body>
 <section id="authScreen" class="auth-screen">
@@ -23,7 +24,7 @@
   <div class="teaser">
    <div class="eyebrow"><i data-icon="pin" data-size="18"></i> Universitas Arunika &nbsp; / &nbsp; 01.58 WIB</div>
    <h2>Sesi Kedua</h2>
-   <p>Piket pertamamu. Dua bunyi peringatan.<br>Nasib 1.200 penerima beasiswa ada di tanganmu.</p>
+   <p>Lab komputer sudah tutup.<br>Siapa yang masuk pukul 02.14?</p>
   </div>
  </div>
  <div class="auth-form-area">

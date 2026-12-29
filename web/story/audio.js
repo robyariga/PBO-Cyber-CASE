@@ -27,24 +27,32 @@ export function toggle() {
   localStorage.setItem('sesi-sound', enabled ? 'on' : 'off');
   if (enabled) {
     unlock();
-    cue('one');
+    cue('plug');
   } else {
     stopVoice();
     music?.pause();
-    context?.suspend();
+    context?.close();
+    context = null;
   }
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     music?.pause();
-    stopVoice();
-  } else if (context) unlock();
+    current?.pause();
+    context?.suspend();
+  } else if (context && enabled) {
+    unlock();
+    const clip = current;
+    clip?.play().catch(() => {
+      if (current === clip) stopVoice();
+    });
+  }
 });
-export function speak(panel) {
+export function speak(panel, only) {
   stopVoice();
-  if (!enabled || !context) return;
+  if (!enabled || !context || document.hidden) return;
   const turn = generation,
-    queue = Array.from(panel.querySelectorAll('[data-voice]'));
+    queue = only ? [only] : Array.from(panel.querySelectorAll('[data-voice]'));
   function next() {
     if (turn !== generation) return;
     panel.querySelectorAll('.talking').forEach((row) => row.classList.remove('talking'));
@@ -60,7 +68,7 @@ export function speak(panel) {
       if (turn === generation) stopVoice();
     };
     current.play().catch(() => {
-      if (turn === generation) stopVoice();
+      if (turn === generation && !document.hidden) stopVoice();
     });
   }
   next();
@@ -78,11 +86,11 @@ function tone(frequency, delay, duration, level, type = 'sine') {
   osc.start(start);
   osc.stop(start + duration + 0.02);
 }
-export function cue(name) {
+export function cue(name, delay = 0) {
   if (!enabled || !context) return;
   if (name === 'one' || name === 'alert') {
-    tone(988, 0, 0.24, 0.23);
-    if (name === 'alert') tone(988, 0.27, 0.24, 0.23);
+    tone(988, delay, 0.24, 0.23);
+    if (name === 'alert') tone(988, delay + 0.27, 0.24, 0.23);
     return;
   }
   if (name === 'lift') {

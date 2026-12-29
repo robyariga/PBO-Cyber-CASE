@@ -3,6 +3,7 @@
 ## Peta kode
 
 - **web/story/main.js** mengatur akun, perpindahan ruang, tujuan dan dialog.
+- **opening.js** dan **opening.css** menampilkan piket pertama, panduan bunyi dan peringatan lab. Pendaftaran dan proses masuk kembali ke awal cerita menggunakan pembukaan yang sama.
 - **story.js** berisi jam adegan, nama perangkat dan bukti jurnal. **scenes.js** merender isi perangkat dan percakapan. **puzzles.js** menghubungkan masukan pemain ke tindakan.
 - **web/world.js** menggambar dan menggerakkan karakter. **web/rooms.js** mendefinisikan area interaksi dan penghalang di CCTV serta server. Koordinat dihitung dari kaki karakter.
 - **IncidentService.java** memeriksa tindakan secara berurutan. **GameServlet.java** memperoleh identitas dari sesi yang sudah masuk. Klien tidak mengirim ID pengguna.

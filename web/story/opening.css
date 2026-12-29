@@ -1,0 +1,360 @@
+/* Kamera pembuka: dari kantor malam ke petugas yang mengajari kode bunyi. */
+#panel.startScreen[open] {
+  display: block;
+  isolation: isolate;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #06111b;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: auto;
+}
+#panel.startScreen header {
+  position: absolute;
+  clip-path: inset(100%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+}
+#panel.startScreen header button {
+  display: none;
+}
+#panel.startScreen .inside {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 105px 7vw 56px;
+  overflow: hidden;
+  isolation: isolate;
+}
+#panel .titleArt {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background: url(../keyart.png) 62% center/cover no-repeat;
+  image-rendering: pixelated;
+}
+#panel .titleArt:before,
+#panel .titleArt:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+#panel .titleArt:before {
+  background:
+    linear-gradient(90deg, #04111afc 2%, #061521ed 24%, #061521bc 42%, #0918271a 69%),
+    linear-gradient(#040d196e, transparent 28%, transparent 66%, #060c1ac7);
+}
+#panel .titleArt:after {
+  background: repeating-linear-gradient(#03112422 0 1px, transparent 1px 4px);
+}
+#panel .mast {
+  position: absolute;
+  top: 5vh;
+  left: 7vw;
+  right: 6vw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mast span {
+  font:
+    bold clamp(20px, 2vw, 34px) Silkscreen,
+    monospace;
+  letter-spacing: -0.08em;
+  color: #fff2d3;
+  text-shadow: 0 3px #08131c;
+}
+.mast em {
+  font-style: normal;
+  color: var(--ice);
+}
+#panel .mast button {
+  background: #061525dc;
+  border-color: #648393;
+  padding: 8px 14px;
+  font-size: 15px;
+}
+#panel .overture {
+  width: min(515px, 43vw);
+  display: grid;
+  gap: clamp(14px, 2.4vh, 26px);
+  text-shadow: 0 2px 8px #020c1d;
+  animation: reveal 0.6s ease-out;
+}
+#panel .place,
+#panel .briefTime {
+  color: var(--ice);
+  font:
+    600 clamp(12px, 1.1vw, 17px) Plex,
+    monospace;
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.place i {
+  width: 9px;
+  height: 9px;
+  background: var(--ice);
+  box-shadow: 0 0 13px var(--ice);
+  animation: typing 2s infinite;
+}
+#panel .overture h1 {
+  font:
+    700 clamp(41px, 5.25vw, 90px)/1 Silkscreen,
+    monospace;
+  letter-spacing: -0.109em;
+  margin: 0 0 8px -0.065em;
+  color: #fff4d8;
+  white-space: nowrap;
+  text-shadow:
+    0 5px 0 #483b3b,
+    0 12px 32px #020814;
+}
+#panel .overture h1 span {
+  color: #ffd085;
+  text-shadow:
+    0 5px 0 #985332,
+    0 10px 32px #301a12;
+}
+#panel .overture p {
+  font-size: clamp(18px, 1.5vw, 24px);
+  line-height: 1.42;
+  color: #e3eff9;
+  text-wrap: pretty;
+}
+#panel .overture strong {
+  color: #fff3d2;
+}
+#panel .introActions {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-top: 10px;
+}
+#panel .introActions span {
+  font-size: 15px;
+  color: #d8e8ee;
+}
+#panel .introActions button {
+  padding: 15px 30px;
+  gap: 24px;
+  font-size: 20px;
+}
+#panel.night {
+  width: min(790px, 94vw);
+}
+#panel.night .inside {
+  background:
+    linear-gradient(#06152245 0%, #071423eb 59%),
+    url(../office-25d.png) 48% 19% / cover;
+}
+#panel .briefTime {
+  padding: 6px 10px;
+  background: #051322e6;
+  width: max-content;
+  margin-bottom: clamp(46px, 14vh, 152px);
+}
+#panel .mentor {
+  display: flex;
+  align-items: flex-end;
+  border: 1px solid #78929b;
+  border-left: 4px solid var(--ice);
+  background: #061522f7;
+  gap: 16px;
+  padding: 20px 20px 18px 0;
+  box-shadow: 0 4px #050e1d;
+}
+#panel .mentor .face {
+  width: clamp(130px, 17vw, 192px);
+  border: 0;
+  box-shadow: none;
+  background-color: transparent;
+  align-self: stretch;
+  margin: -60px 0 -18px;
+  height: auto;
+  aspect-ratio: auto;
+  position: relative;
+  background-image: none;
+  animation: none;
+}
+#panel .mentor .face:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  aspect-ratio: 384/338;
+  background: url(../potret.png) 33.333% 0/400% 302%;
+  image-rendering: pixelated;
+}
+#panel .mentor p {
+  font-size: clamp(18px, 1.55vw, 22px);
+  color: white;
+}
+#panel .signals {
+  display: flex;
+  gap: 12px;
+}
+#panel .signals div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  padding: 12px;
+  background: #11273d;
+  color: #93f4de;
+  border-bottom: 2px solid currentColor;
+}
+#panel .signals div + div {
+  color: var(--honey);
+}
+.signals strong {
+  margin-left: auto;
+}
+.signals i {
+  height: 16px;
+  width: 5px;
+  background: currentColor;
+}
+#panel .alarmHead {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+  background: #382a29;
+  color: #ffd897;
+  font:
+    600 20px Plex,
+    monospace;
+  border: 1px solid #f0b865;
+}
+.alarmHead span {
+  margin-left: auto;
+}
+.alarmHead svg {
+  animation: typing 0.27s 2;
+}
+#panel.alarm {
+  --glow: var(--honey);
+}
+#panel .say.talking small:after {
+  animation: typing 0.6s alternate infinite;
+}
+@media (max-width: 900px) {
+  #panel .overture {
+    width: min(490px, 60vw);
+  }
+  #panel .overture h1 {
+    font-size: 6.6vw;
+  }
+  #panel .titleArt:before {
+    background: linear-gradient(90deg, #061523fa, #041322c9 50%, #06152533);
+  }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  #panel.startScreen .inside {
+    justify-content: flex-end;
+    padding: clamp(180px, 31dvh, 300px) 6vw max(32px, 6dvh);
+  }
+  #panel .titleArt {
+    background-position: 67% top;
+    background-size: auto 52%;
+  }
+  #panel .titleArt:before {
+    background: linear-gradient(#04111c99, transparent 16%, #06111b 50%);
+  }
+  #panel .overture {
+    width: 100%;
+    gap: 14px;
+  }
+  #panel .overture h1 {
+    font-size: 10.8vw;
+    margin-bottom: 3px;
+  }
+  #panel .overture p {
+    font-size: 17px;
+    line-height: 1.35;
+  }
+  #panel .mast {
+    top: 22px;
+    left: 6vw;
+  }
+  #panel .mast button {
+    font-size: 13px;
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+  #panel .introActions {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+  }
+}
+@media (max-width: 640px) {
+  #panel .signals div {
+    flex-wrap: wrap;
+    font-size: 14px;
+    gap: 5px;
+  }
+  #panel .signals strong {
+    width: 100%;
+    font-size: 16px;
+  }
+  #panel .mentor {
+    display: block;
+    padding: 14px;
+  }
+  #panel .mentor .face {
+    float: left;
+    display: block;
+    width: 100px;
+    height: 88px;
+    margin: -38px 10px 5px -12px;
+  }
+  #panel .mentor p {
+    font-size: 16px;
+  }
+  #panel .briefTime {
+    font-size: 11px;
+  }
+}
+@media (max-height: 540px) {
+  #panel.startScreen .inside {
+    padding-top: 75px;
+    padding-bottom: 24px;
+  }
+  #panel .overture {
+    gap: 9px;
+    width: min(500px, 85vw);
+  }
+  #panel .overture h1 {
+    font-size: 36px;
+  }
+  #panel .overture p {
+    font-size: 16px;
+  }
+  #panel .introActions {
+    margin-top: 0;
+  }
+  #panel .introActions button {
+    font-size: 16px;
+    padding: 9px 14px;
+  }
+  #panel .titleArt:before {
+    background: #051221cc;
+  }
+  #panel .briefTime {
+    margin-bottom: 20px;
+  }
+}

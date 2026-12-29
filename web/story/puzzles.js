@@ -23,7 +23,7 @@ export function bindPuzzle(panel, { step }, submit, hint) {
     slider.oninput = () => {
       clearHint();
       body.querySelector('#compare').style.setProperty('--reveal', slider.value + '%');
-      if (slider.valueAsNumber >= 70) compared = true;
+      if (slider.valueAsNumber >= 98) compared = true;
     };
   function select(el) {
     item?.classList.remove('selected');
@@ -73,13 +73,19 @@ export function bindPuzzle(panel, { step }, submit, hint) {
     const act = btn.dataset.act;
     if (!act) return;
     switch (step) {
+      case 'beep':
+        if (act !== 'backup')
+          return hint(
+            'Dua bunyi menandakan peringatan. Tadi hanya satu bunyi dan salinan berhasil dikunci.',
+          );
+        break;
       case 'timeline':
         if (time.value !== '14') return hint('Geser sampai jam di tengah menunjukkan 02.14.');
         if (act === 'denied')
           return hint('Raka • Setelah ditolak, ada kegiatan lain dari percobaan itu?');
         break;
       case 'diff':
-        if (!compared) return hint('Geser pembatas ke kanan dulu agar kedua versi terlihat.');
+        if (!compared) return hint('Geser sampai ujung kanan untuk melihat semua angka.');
         if (act !== 'account')
           return hint('Kolom itu tetap sama. Perhatikan empat angka terakhir.');
         break;

@@ -1,10 +1,20 @@
-import { World, OBJECTS } from '../world.js?v=03';
+import { opening, alarm } from './opening.js';
+import { World, OBJECTS } from '../world.js?v=04';
 import { W, H, createFloor } from '../navigation.js?v=v2';
 import layout from '../office.json?v=office5' with { type: 'json' };
 import { marker } from '../office.js?v=v2';
 import { follow } from '../camera.js?v=v2';
 import { icon, decorate } from '../icons.js';
-import { chapters, scenes, locations, locationOf, canVisit, clues, labels } from './story.js';
+import {
+  chapters,
+  scenes,
+  locations,
+  locationOf,
+  canVisit,
+  clues,
+  latestClue,
+  labels,
+} from './story.js';
 import { view, transition } from './scenes.js';
 import * as audio from './audio.js';
 import { bindPuzzle } from './puzzles.js';
@@ -28,11 +38,34 @@ const rank = () =>
     : state.chapter >= 4
       ? 'Analis Insiden'
       : 'Analis Junior';
+const epilogue = () => ['dawn', 'end'].includes(state.step);
+const phase = () => (epilogue() ? 'Epilog' : state.chapter ? 'Chapter ' + state.chapter : 'Prolog');
 const objective = () =>
-  `<small>${state.chapter ? 'Chapter ' + state.chapter : 'Prolog'}　 /　 ${locations[locationOf(target())]}</small><strong>${labels[target()]}</strong>　${scene()[2]} →`;
+  `<small>${phase()}　 /　 ${locations[locationOf(target())]}</small><strong>${labels[target()]}</strong>　${scene()[2]} →`;
 const chapterHeading = () =>
-  state.chapter ? 'Chapter ' + state.chapter + ' · ' + chapters[state.chapter] : 'Prolog';
-const proceed = '<button data-nav="next" class="go">Ke tujuan　→</button>';
+  state.chapter && !epilogue() ? phase() + ' · ' + chapters[state.chapter] : phase();
+function proceed() {
+  const room = locationOf(target());
+  const next =
+    room !== world.roomId
+      ? 'Naik lift ke ' + locations[room]
+      : (['raka', 'sari', 'naya'].includes(target()) ? 'Temui ' : 'Ke ') + labels[target()];
+  return '<button data-nav="next" class="go">' + next + '　→</button>';
+}
+function recap(station) {
+  const entry = latestClue(state.index, station);
+  if (!entry) return '';
+  const [, time, title, text] = entry;
+  return (
+    '<article><small>' +
+    time +
+    ' · Tersimpan</small><b>' +
+    title +
+    '</b><p>' +
+    text +
+    '</p></article>'
+  );
+}
 function toast(text) {
   $('toast').textContent = text;
   $('toast').hidden = false;
@@ -118,6 +151,7 @@ function refresh() {
       return `<button class="map-pin ${o.kind} ${world.quest === o.id ? 'destination' : ''}" data-go="${o.id}" style="left:${(100 * x) / W}%;top:${(100 * y) / H}%" aria-label="Menuju ${labels[o.id]}">${icon(ic, 17)}<span>${labels[o.id]}</span></button>`;
     })
     .join('');
+  $('interactHint').dataset.target = '';
   drawPlayer(world.player);
   world.draw();
 }
@@ -136,6 +170,21 @@ function modal(tag, title, html, cls = '') {
   panel.innerHTML = `<header><div><small>${tag}</small><h2 id="sceneTitle">${title}</h2></div><button data-nav="exit" aria-label="Kembali ke ruangan">${icon('close')}</button></header><div class="inside">${html}<div id="feedback" role="status"></div></div>`;
   if (!panel.open) panel.showModal();
   if (panel.querySelector('[data-voice]') && audio.enabled) {
+    for (const row of panel.querySelectorAll('.say[data-voice]')) {
+      const face = row.querySelector('.face');
+      const who = row.querySelector('small').textContent;
+      face.role = 'button';
+      face.tabIndex = 0;
+      face.title = 'Putar suara ' + who;
+      face.setAttribute('aria-label', face.title);
+      face.onclick = () => audio.speak(panel, row);
+      face.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          face.click();
+        }
+      };
+    }
     panel
       .querySelector('header button')
       .insertAdjacentHTML(
@@ -145,6 +194,8 @@ function modal(tag, title, html, cls = '') {
           '</button>',
       );
   }
+  // Enter meneruskan adegan pembuka, bukan menutupnya.
+  panel.querySelector('[data-nav="begin"], [data-act="start"]')?.focus({ preventScroll: true });
   panel.scrollTop = 0;
   audio.speak(panel);
 }
@@ -162,7 +213,11 @@ function play() {
   const chapter = chapterHeading();
   modal(
     `${chapter} · ${time}　 /　 ${labels[station]}`,
-    state.step === 'night' ? 'Sesi Kedua' : state.step === 'end' ? 'Piket selesai' : goal,
+    state.step === 'night'
+      ? 'Kenali bunyi terminal'
+      : state.step === 'end'
+        ? 'Piket selesai'
+        : goal,
     view(state),
     state.step,
   );
@@ -217,7 +272,7 @@ function use(o) {
   modal(
     locations[world.roomId],
     labels[o.id],
-    `<p>${info[o.id]}</p><div class="next">${objective()}</div>${proceed}`,
+    `<p>${info[o.id]}</p>${recap(o.id)}<div class="next">${objective()}</div>${proceed()}`,
   );
 }
 function journal() {
@@ -225,7 +280,7 @@ function journal() {
   modal(
     'Bukti tersimpan　 /　 ' + entries.length,
     'Jurnal insiden',
-    `<div class="next">${objective()}</div>${proceed}` +
+    `<div class="next">${objective()}</div>${proceed()}` +
       (entries
         .map(
           ([, time, title, text]) =>
@@ -241,10 +296,10 @@ function board() {
     chapters
       .map((title, i) => {
         const locked = i > state.chapter,
-          active = i === state.chapter && state.step !== 'end';
+          active = i === state.chapter && !epilogue();
         return `<div class="record ${active ? 'focus' : ''}">${icon(locked ? 'lock' : active ? 'target' : 'check')}<b>${i ? 'Chapter ' + i : 'Prolog'}</b>${locked ? 'Terkunci' : title}</div>`;
       })
-      .join('') + `<div class="next">${objective()}</div>${proceed}`,
+      .join('') + `<div class="next">${objective()}</div>${proceed()}`,
   );
 }
 function lift() {
@@ -256,7 +311,7 @@ function lift() {
         const open = canVisit(id, state.index);
         return `<button class="row" data-room="${id}" ${!open || world.roomId === id ? 'disabled' : ''}>${icon(open ? 'route' : 'lock')} ${name}<small>${!open ? (id === 'studio' ? 'Setelah isolasi' : 'Setelah memilih salinan') : id === world.roomId ? 'Di sini' : locationOf(target()) === id ? 'Tujuan saat ini' : 'Masuk'}</small></button>`;
       })
-      .join('') + proceed,
+      .join('') + proceed(),
   );
 }
 function options() {
@@ -270,7 +325,7 @@ function help() {
   modal(
     'Kendali',
     'Cara bermain',
-    `<p>Klik tujuan kuning untuk berjalan dan membuka perangkat. Atau gunakan WASD dan tekan E saat nama perangkat muncul.</p><p>J membuka jurnal. P membuka lift. Esc kembali ke ruangan.</p><div class="next">${objective()}</div>${proceed}`,
+    `<p>Klik tujuan kuning atau tekan T untuk berjalan dan membuka perangkat. Atau gunakan WASD dan tekan E saat nama perangkat muncul.</p><p>J membuka jurnal. P membuka lift. Esc kembali ke ruangan.</p><div class="next">${objective()}</div>${proceed()}`,
   );
 }
 function toggle() {
@@ -305,8 +360,21 @@ async function answer(action) {
               ? 'plug'
               : 'win',
     );
-    if (step === 'restore') setTimeout(() => audio.cue('one'), 1550);
-    if (change) {
+    // Beri waktu melihat ketiga kabel menyala sebelum panel berganti.
+    if ((step === 'inputs' || step === 'outputs') && step !== state.step) {
+      panel.querySelectorAll('.port').forEach((port) => (port.disabled = true));
+      panel.querySelectorAll('.patch > svg > path').forEach((path) => path.classList.add('wired'));
+      await wait(580);
+    }
+    if (step === 'restore') audio.cue('one', 1.55);
+    if (step === 'paper') {
+      modal(
+        'Chapter 1 · Tiga malam, menit yang sama',
+        'Dua bunyi dari lab kosong',
+        alarm() + '<button class="go" data-nav="next">Periksa Terminal Log →</button>',
+        'alarm',
+      );
+    } else if (change) {
       const [title, what, quote = ''] = change;
       const start =
         previous.chapter !== state.chapter
@@ -314,15 +382,13 @@ async function answer(action) {
           : '';
       const tag = chapterDone
         ? `Chapter ${previous.chapter} selesai　 ✓`
-        : step === 'paper'
-          ? 'Peringatan　 /　 LAB-07'
-          : step === 'switch'
-            ? 'Chapter 5 selesai　 ✓'
-            : 'Jurnal diperbarui　 ✓';
+        : step === 'switch'
+          ? 'Chapter 5 selesai　 ✓'
+          : 'Jurnal diperbarui　 ✓';
       modal(
         tag,
         title,
-        `<p>${what}</p>${quote}${start}<div class="next">${objective()}</div>${proceed}`,
+        `<p>${what}</p>${quote}${start}<div class="next">${objective()}</div>${proceed()}`,
         victory ? 'victory' : '',
       );
     } else if (target() === scenes[previous.step][0] || previous.step === 'night') play();
@@ -344,7 +410,7 @@ async function answer(action) {
       modal(
         'Titik simpan',
         'Progres sudah berubah',
-        `<div class="next">${objective()}</div>${proceed}`,
+        `<div class="next">${objective()}</div>${proceed()}`,
       );
     } else hint(err.message || 'Belum tersimpan. Coba lagi.');
   } finally {
@@ -363,7 +429,12 @@ panel.addEventListener('click', async (e) => {
       break;
     case 'repeat':
       audio.unlock();
+      if (state.step === 'beep') audio.cue('one');
       audio.speak(panel);
+      break;
+    case 'introSound':
+      toggle();
+      showOpening();
       break;
     case 'begin':
       audio.unlock();
@@ -441,6 +512,9 @@ function loginScreen() {
   $('authScreen').hidden = false;
   form.reset();
 }
+function showOpening() {
+  modal('Prolog', 'Sesi Kedua', opening(audio.enabled), 'startScreen');
+}
 async function resume() {
   state = await api('incident');
   $('authScreen').hidden = true;
@@ -449,19 +523,13 @@ async function resume() {
   world.enter(locationOf(target()), state.chapter === 0 ? { x: 232, y: 480 } : undefined);
   refresh();
   soundIcon();
-  if (state.step === 'night' && !alreadyStarted && audio.enabled) {
-    modal(
-      'CyberCase　 /　 Universitas Arunika',
-      'Sesi Kedua',
-      `<div class="sky"><b>01:58</b><small>Piket malam pertama</small></div><p>Sebelum pukul 06.00, pastikan daftar beasiswa 1.200 mahasiswa aman dikirim ke bank.</p><button class="go" data-nav="begin">${icon('sound')} Mulai cerita</button><small>Dengan dialog suara dan teks · Tanpa batas waktu</small>`,
-      'startScreen',
-    );
-  } else if (state.chapter === 0 || ['end', 'dawn'].includes(state.step)) play();
+  if (state.step === 'night') showOpening();
+  else if (state.chapter === 0 || ['end', 'dawn'].includes(state.step)) play();
   else
     modal(
       'Lanjut piket　 /　 ' + scene()[1],
-      chapters[state.chapter],
-      `<div class="next">${objective()}</div>${proceed}`,
+      chapterHeading(),
+      `${recap()}<div class="next">${objective()}</div>${proceed()}`,
     );
 }
 $('authToggle').onclick = () => {

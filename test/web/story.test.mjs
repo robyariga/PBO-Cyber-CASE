@@ -1,7 +1,11 @@
+import { World } from '../../web/world.js';
+import { createFloor } from '../../web/navigation.js';
+import layout from '../../web/office.json' with { type: 'json' };
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { scenes, canVisit, clues, locationOf, labels } from '../../web/story/story.js';
+import { opening, alarm } from '../../web/story/opening.js';
+import { scenes, latestClue, canVisit, clues, locationOf, labels } from '../../web/story/story.js';
 import { view, transition } from '../../web/story/scenes.js';
 import { rooms } from '../../web/rooms.js';
 import { OBJECTS } from '../../web/office.js';
@@ -57,5 +61,69 @@ test('Tampilan kabel yang disambungkan mengikuti titik simpan server', () => {
       assert.equal(html.match(/disabled/g)?.length ?? 0, count * 2);
       assert.equal(html.match(/wired/g)?.length ?? 0, count);
     }
+  }
+});
+
+test('Piket pertama menjelaskan tugas, jadwal dan bunyi walau suara mati', () => {
+  const start = opening(false);
+  for (const text of ['analis keamanan', '06.00', '1.200', 'Temui Raka', 'Suara mati'])
+    assert.ok(start.includes(text));
+  assert.match(view({ step: 'night' }), /Satu bunyi.*Rutin.*Dua bunyi.*Periksa/s);
+  assert.match(alarm(), /LAB-07.*tiga malam/s);
+});
+test('Ringkasan hanya memuat bukti yang ditemukan di perangkat terkait', () => {
+  assert.equal(latestClue(0), undefined);
+  assert.equal(latestClue(8, 'files'), undefined);
+  assert.equal(latestClue(9, 'files')[0], 9);
+  assert.equal(latestClue(9, 'network'), undefined);
+  assert.equal(latestClue(13, 'network')[0], 13);
+  assert.equal(latestClue(13, 'logs')[0], 8);
+  assert.equal(latestClue(25, 'report'), undefined);
+  assert.equal(latestClue(30, 'report')[0], 30);
+  for (const [i] of clues) assert.equal(latestClue(i)[0], i);
+});
+
+test('Semua rute antarmeja mengarahkan tombol E ke perangkat yang dipilih, sebelum dan sesudah Sari kembali', () => {
+  for (const away of [true, false]) {
+    const absent = away ? ['naya', 'raka', 'sari'] : ['naya', 'raka'];
+    const officeObjects = OBJECTS.filter((o) => !absent.includes(o.id));
+    const obstacles = Object.fromEntries(
+      Object.entries(layout.obstacles).filter(([id]) => !absent.includes(id)),
+    );
+    const officeFloor = createFloor({ ...layout, obstacles });
+    for (const from of officeObjects.filter((o) => o.front))
+      for (const dest of officeObjects) {
+        let opened;
+        const route = from.id + ' -> ' + dest.id;
+        const w = Object.assign(Object.create(World.prototype), {
+          roomId: 'office',
+          officeObjects,
+          officeFloor,
+          player: { x: from.x, y: from.y },
+          enabled: true,
+          speed: 1.6,
+          keys: new Set(),
+          path: [],
+          callbacks: {
+            blocked: () => false,
+            move() {},
+            room() {},
+            hint() {},
+            toast: assert.fail,
+            interact(o) {
+              opened = o.id;
+            },
+          },
+        });
+        w.go(dest.x, dest.y, dest);
+        for (let tick = 0; tick < 400 && !opened; tick++) {
+          w.tick(1 / 30);
+          assert.ok(w.free(w.player.x, w.player.y), route);
+        }
+        assert.equal(opened, dest.id, route);
+        opened = null;
+        w.interact();
+        assert.equal(opened, dest.id, route);
+      }
   }
 });

@@ -1,3 +1,4 @@
+import { briefing } from './opening.js';
 import { icon } from '../icons.js';
 
 const button = (action, label, css = 'go') =>
@@ -25,24 +26,27 @@ const success =
 export function view(state) {
   switch (state.step) {
     case 'night':
-      return `<div class="sky"><b>01<span>:</span>58</b><small>Universitas Arunika　 /　 Shift malam</small></div>
- <p>Jam enam pagi, kampus akan mengirim daftar pembayaran beasiswa <b>1.200 mahasiswa</b> ke bank. Malam ini, kamu analis junior yang menjaga portal.</p>
- ${line('raka', 'Satu bunyi untuk kegiatan rutin. Dua bunyi, kita periksa. Jam dua nanti akan ada bunyi. Coba tebak apa.', 'raka1')}
- ${button('start', 'Mulai piket ' + icon('right'))}<small>Waktu mengikuti cerita. Tidak ada hitung mundur.</small>`;
+      return briefing();
     case 'beep':
       return (
         device(
           'PUSAT NOTIFIKASI',
           `<div class="signal">${icon('sound', 32)} 1 bunyi pendek</div>
- <p>02.00　 Salinan data beasiswa berhasil disimpan dan dikunci.</p>`,
+ <p>02.00　 Pencadangan otomatis selesai. Salinan A disimpan dan dikunci.</p>`,
         ) +
         line('player', 'Pencadangan otomatis?', 'player1') +
-        button('backup', 'Catat sebagai kegiatan rutin')
+        note('Satu bunyi. Apa artinya?') +
+        '<div class="pair">' +
+        button('backup', 'Kegiatan rutin', 'key') +
+        button('investigate', 'Ada masalah', 'key') +
+        '</div>'
       );
     case 'paper':
       return (
         line('raka', 'Sip. Aku di ruang sebelah kalau kamu butuh apa-apa.', 'raka2') +
-        note('Printer loket kehabisan kertas. Sari mencetak satu tanda terima di mejamu.') +
+        note(
+          'Pukul 02.06, Sari dari bagian beasiswa mencetak tanda terima di mejamu. Printer loket kehabisan kertas.',
+        ) +
         line('sari', 'Titip sebentar, ya. Aku ambil kopi dulu. Kamu mau?', 'sari1') +
         `<div class="deskTop">${matchCard('hide', '<span class="slip">TANDA TERIMA　02.06<br><b>B-014　/　LOKET-02</b></span>')}${slot('hide', keys + 'Selipkan di bawah keyboard')}</div>` +
         note('Seret kertas ke keyboard, atau klik keduanya.')
@@ -51,11 +55,11 @@ export function view(state) {
       return (
         line('raka', 'Coba lihat dua malam sebelumnya. Mesin yang sama pernah muncul?', 'raka3') +
         device(
-          'LAB-07　/　Lab tutup pukul 18.00',
+          'LAB-07　/　Riwayat masuk setelah lab tutup',
           `<div class="timeline"><div class="scale">02.10 <output id="minute">02.10</output> 02.18</div><input aria-label="Waktu log" type="range" min="10" max="18" value="10" id="timebar">
  ${['Selasa', 'Rabu', 'Kamis'].map((day, i) => `<button class="track" data-act="${i === 2 ? '0214-thu' : 'denied'}"><b>${day}</b><span></span><em>${i === 2 ? 'Berhasil →' : 'Ditolak'}</em></button>`).join('')}</div>`,
         ) +
-        note('Geser ke 02.14, lalu pilih garis yang terus bergerak.')
+        note('Geser jam ke 02.14. Pilih malam saat komputer lab berhasil masuk.')
       );
     case 'pin':
       return (
@@ -69,7 +73,7 @@ export function view(state) {
           'Jangan tebak dulu siapa orangnya. Coba buka identitas sesi yang berhasil.',
           'raka4',
         ) +
-        button('R-17', 'Sematkan R-17 ke jurnal')
+        button('R-17', 'Simpan R-17 dan lihat nama pemilik akun')
       );
     case 'coffee':
       return (
@@ -77,7 +81,7 @@ export function view(state) {
         note('Sari berdiri di sebelahmu. Kedua tangannya memegang kopi.') +
         line('player', 'Mbak, kenapa ngechat? Kan bisa langsung ngomong.', 'player3') +
         line('sari', 'Aku nggak ngirim apa-apa.', 'sari2') +
-        button('LOKET-02', 'Lihat stiker di bawah monitor')
+        button('LOKET-02', 'Periksa nomor komputer Sari')
       );
     case 'sender':
       return (
@@ -91,7 +95,7 @@ export function view(state) {
           matchCard('sender', 'Pesan 02.16 • Dikirim dari LAB-07' + typing) +
             `<div class="pair">${slot('L-03', 'LOKET-02<br>L-03')}${slot('R-17', 'LAB-07<br>R-17')}</div>`,
         ) +
-        note('Tarik pesan ke sesi pengirim, atau klik keduanya.')
+        note('Sesi adalah koneksi akun di satu perangkat. Cocokkan asal pesan dengan perangkatnya.')
       );
     case 'revoke':
       return (
@@ -110,7 +114,7 @@ export function view(state) {
           'sari5',
         ) +
         device(
-          'SALINAN PEMERIKSAAN　 /　 Revisi_014',
+          'Revisi_014　 /　 Contoh 3 baris',
           `<div id="compare">${['Sebelum', 'Sesudah']
             .map(
               (t, i) =>
@@ -130,7 +134,7 @@ export function view(state) {
               '',
             )}</div><input type="range" id="divider" min="0" max="100" value="0" aria-label="Sebelum dan sesudah"><div class="pair">${button('name', 'Nama', 'key')}${button('amount', 'Nominal', 'key')}${button('account', 'Rekening', 'key')}</div>`,
         ) +
-        note('Geser pembatas ke kanan. Pilih kolom yang berubah.')
+        note('Geser sampai ujung kanan, lalu pilih kolom yang berubah.')
       );
     case 'trace':
       return (
@@ -195,9 +199,11 @@ export function view(state) {
           'Angka nol itu muncul pas portal gagal baca data. Bisa jadi datanya masih ada.',
           'naya1',
         ) +
-        note('Satu tayangan ruang rak tertunda. Naya butuh isyarat dari dalam ruang server.') +
+        note(
+          'Dua layar menunjukkan rak cadangan. Salah satunya tertunda. Cari gambar langsung sebelum memilih salinan.',
+        ) +
         line('naya', 'Aku pegang kameranya. Kamu panggil Raka. Minta dia kasih tanda.', 'naya2') +
-        button('call', 'Cari radio di meja kiri')
+        button('call', 'Hubungi Raka lewat radio')
       );
     case 'radio':
       return (
@@ -206,12 +212,12 @@ export function view(state) {
           `<div class="wave">${Array.from({ length: 42 }, (_, i) => `<i style="height:${10 + Math.abs(Math.sin(i * 4) * Math.cos(i / 5)) * 55}px"></i>`).join('')}</div>`,
         ) +
         line('player', 'Rak, kedipkan sentermu dua kali, sekarang.', 'player6') +
-        button('twice', 'Kirim isyarat dua kedipan')
+        button('twice', 'Minta Raka menyalakan senter')
       );
     case 'live':
       return (
         `<div class="pair feeds">${[1, 2].map((i) => button('cam-' + i, `<span>CAM 0${i}</span><i></i><b>${i === 1 ? 'Tidak ada isyarat' : 'Dua kedipan'}</b>`, 'feed')).join('')}</div>` +
-        note('Pilih layar yang merespons isyarat Raka. Satu tayangan tertunda.')
+        note('Pilih kamera yang menangkap dua kedipan senter Raka.')
       );
     case 'copy':
       return (
@@ -299,17 +305,19 @@ export function view(state) {
       );
     case 'dawn':
       return (
-        `<div class="sky dawn"><b>06:01</b><small>Daftar terkirim　 /　 1.200 penerima</small></div><div class="chat">${typing}</div>` +
-        note('Sari sengaja mengangkat kedua tangannya. Titik-titik berhenti.') +
+        `<div class="sky dawn"><b>06:01</b><small>Daftar terkirim　 /　 1.200 penerima</small></div><div class="chat"><span class="typing">Sari　06.01 <i></i><i></i><i></i></span></div>` +
+        note(
+          'Kamu menoleh. Sari tersenyum dan mengangkat kedua tangannya. Kali ini, titik-titik itu ikut berhenti.',
+        ) +
         line('sari', 'Kopinya sudah dingin, ya? Mau kubikinin lagi?', 'sari8') +
-        button('finish', 'Bentar. Aku cek dulu ini Sari yang mana.')
+        button('finish', 'Balas Sari')
       );
     case 'end':
       return (
         line('player', 'Bentar. Aku cek dulu ini Sari yang mana.', 'player8') +
         `<div class="award">${icon('star', 48)}<h3>Analis Respons Insiden</h3>1.200 penerima terverifikasi</div>` +
         note(
-          'Raka mengalihkan portal. Tim keuangan mengirim daftar tepat waktu. Siapa di balik R-17? Tim keamanan melanjutkan penyelidikan.',
+          'Kamu dan Raka memulihkan portal. Tim keuangan mengirim daftar tepat waktu. Siapa di balik R-17? Tim keamanan melanjutkan penyelidikan.',
         ) +
         report
       );
@@ -349,26 +357,22 @@ function cablePanel({ step, mask }) {
 
 export function transition(step) {
   const data = {
-    paper: [
-      'Dua bunyi pendek',
-      '02.14　Lab sudah tutup sejak pukul 18.00. LAB-07 baru saja mencoba masuk.',
-    ],
     pin: [
       'Sari Utami • Operator Beasiswa',
-      'R-17 memakai akun Sari. Dari lorong terdengar Sari meminta seseorang membukakan pintu.',
+      'Akun Sari dibuka dari lab. Tiba-tiba muncul pesan dari Sari, padahal dia baru kembali membawa dua gelas kopi.',
     ],
     revoke: [
       'Sesi asing ditutup',
-      'Tim menahan kiriman ke bank. Sebelum diputus, R-17 membuka B-014 lalu mengunggah Revisi_014 pukul 02.15.',
+      'Kiriman ke bank ditahan. Sebelum kamu memutus aksesnya, R-17 sempat membuka B-014 lalu mengunggah Revisi_014 pukul 02.15.',
       line('sari', 'Nomor empat belas? Itu nomor di kertas yang aku titip tadi.', 'sari4'),
     ],
     diff: [
       '86 rekening berubah',
-      'Nama dan nominal tetap. Nama Nara justru tidak ada di antara 86 perubahan.',
+      'Pemeriksaan seluruh daftar menemukan 86 nomor rekening berubah. Nama dan nominalnya tetap. Nara justru tidak termasuk.',
     ],
     malware: [
       'Layar Sari mendadak kosong',
-      'Jurnal tersimpan. Program asing masih aktif di server.',
+      'Jurnal sudah aman. Program dari Revisi_014 masih aktif. Sekarang portal menampilkan nol penerima.',
       line('sari', 'Kamu masih bisa lihat nama mereka? Di sini semuanya hilang.', 'sari6'),
     ],
     isolate: [
@@ -386,17 +390,17 @@ export function transition(step) {
     ],
     restore: [
       '1.200 nama kembali',
-      'Satu bunyi pendek. Jurnal mendeteksi perubahan setelah pukul dua.',
+      'Satu bunyi pendek. Data pukul 02.00 sudah dimuat di server uji. Bandingkan dengan jurnal agar perubahan resmi tidak hilang.',
     ],
     delta: [
-      'Satu baris di luar paket',
-      '02.06 • LOKET-02 • Nara',
+      'Satu perubahan dari loket',
+      '86 perubahan dari lab + 1 dari loket. Cocokkan perubahan Nara pukul 02.06 dengan tanda terima titipan Sari.',
       line('player', 'Delapan puluh tujuh? Di file tadi cuma ada delapan puluh enam.', 'player7'),
     ],
     receipt: ['Tanda terima ditemukan', receipt],
     switch: [
       'Portal kembali online',
-      'Raka mengalihkan portal ke server baru. Pukul 06.00 tim keuangan melepas pengiriman.',
+      'Ujimu berhasil. Portal kini memakai server pengganti. Tim keuangan akan mengirim daftar pada pukul 06.00.',
     ],
   };
   return data[step];

@@ -52,7 +52,9 @@
   text-align: left;
 }
 /* Gaya dialog lama memakai flex. Dialog yang ditutup harus keluar dari urutan fokus. */
-#panel:not([open]) { display: none; }
+#panel:not([open]) {
+  display: none;
+}
 #panel[open] {
   animation: reveal 0.2s ease-out;
 }
@@ -307,7 +309,7 @@
   justify-content: center;
   margin-top: 8px;
 }
-.coffee i {
+#panel .coffee i {
   background: linear-gradient(90deg, #dfc3a8 14%, #fff3d4 14% 76%, #bb9b8b 76%);
   height: 30px;
   width: 36px;
@@ -317,7 +319,7 @@
     0 5px #0a1521;
   position: relative;
 }
-.coffee i:after {
+#panel .coffee i:after {
   content: '';
   position: absolute;
   right: -10px;
@@ -682,6 +684,8 @@
   box-shadow: 0 0 15px #77ffc3;
 }
 #panel .award {
+  height: auto;
+  gap: 6px;
   text-align: center;
   background: linear-gradient(100deg, #27424a, #1c3149);
   border: 1px solid #caad79;
@@ -930,14 +934,6 @@
 #panel.dawn .typing i {
   animation-iteration-count: 1;
 }
-#panel.dawn .typing {
-  animation: fadeText 0.4s 1.5s forwards;
-}
-@keyframes fadeText {
-  to {
-    opacity: 0;
-  }
-}
 #panel.victory:before,
 #panel.end:before {
   content: '';
@@ -969,4 +965,12 @@
   #panel.end:before {
     display: none;
   }
+}
+
+#panel .face[role='button'] {
+  cursor: pointer;
+}
+#panel .face[role='button']:is(:hover, :focus-visible) {
+  outline: 2px solid var(--ice);
+  outline-offset: 2px;
 }

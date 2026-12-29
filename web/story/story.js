@@ -28,11 +28,11 @@ export const labels = {
 // Setiap adegan hanya menawarkan satu tujuan. Waktu adalah bagian dari cerita.
 export const scenes = {
   night: ['logs', '01.58', 'Mulai piket pertamamu'],
-  beep: ['logs', '02.00', 'Kenali bunyi notifikasi'],
+  beep: ['logs', '02.00', 'Apa arti bunyi tadi?'],
   paper: ['logs', '02.06', 'Simpan titipan Sari'],
-  timeline: ['logs', '02.14', 'Sejajarkan tiga malam'],
+  timeline: ['logs', '02.14', 'Cari akses yang berhasil'],
   pin: ['logs', '02.14', 'Cari pemilik sesi yang berhasil'],
-  coffee: ['sari', '02.16', 'Tanya Sari soal pesan aneh'],
+  coffee: ['sari', '02.16', 'Tunjukkan pesan kepada Sari'],
   sender: ['sari', '02.16', 'Lacak pengirim pesan'],
   revoke: ['sari', '02.17', 'Putuskan sesi asing'],
   diff: ['files', '02.19', 'Bandingkan isi Revisi_014'],
@@ -136,3 +136,24 @@ export const clues = [
     'Daftar beasiswa dikirim sesuai jadwal. Identitas pengguna R-17 masih diselidiki.',
   ],
 ];
+
+// Gunakan nomor langkah saat bukti tersimpan, bukan nomor chapter.
+// Satu bukti dapat dibaca dari beberapa perangkat yang berkaitan.
+const records = {
+  logs: [2, 3, 5, 8],
+  sari: [7, 8, 26],
+  files: [9, 26],
+  network: [11, 13, 29],
+  naya: [17],
+  camera: [17],
+  manifest: [17],
+  backup: [23],
+  raka: [23, 29],
+  history: [24],
+  report: [26, 29, 30],
+};
+export function latestClue(index, station) {
+  return clues.findLast(
+    ([found]) => found <= index && (!station || records[station]?.includes(found)),
+  );
+}
