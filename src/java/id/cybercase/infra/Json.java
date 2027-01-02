@@ -2,6 +2,7 @@ package id.cybercase.infra;
 
 import com.fasterxml.jackson.databind.*;
 
+/** PIC Edwardo (F6). Utilitas baca/tulis JSON bersama. */
 public final class Json {
   public static final ObjectMapper MAPPER = new ObjectMapper();
 

@@ -2,7 +2,7 @@ package id.cybercase.domain;
 
 import java.time.Instant;
 
-/** Aggregates an existing Investigation; exporting does not alter its lifetime. */
+/** PIC Edwardo (F6). Aggregates an existing Investigation; exporting does not alter its lifetime. */
 public final class InvestigationReport {
   private final Investigation investigation;
 

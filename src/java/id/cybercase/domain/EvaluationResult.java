@@ -2,6 +2,7 @@ package id.cybercase.domain;
 
 import java.util.List;
 
+/** PIC Diertri (F5). Hasil evaluasi investigasi beserta rincian kriteria penilaian. */
 public final class EvaluationResult {
   public static final int PASS = 70;
   public record Criterion(String label, int points, int maximum, String advice) {}
@@ -22,6 +23,7 @@ public final class EvaluationResult {
     this.breakdown = List.copyOf(breakdown);
   }
 
+  // PIC Fijar (F2). Mengganti XP hasil evaluasi dengan XP yang benar-benar diperoleh.
   public EvaluationResult withXpEarned(int earned) {
     return new EvaluationResult(correctVerdict, earned, feedback, breakdown);
   }

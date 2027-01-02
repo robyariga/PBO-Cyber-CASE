@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
+/** PIC Fijar (F2). Berkas kasus beserta daftar bukti dan urutan katalog. */
 public final class CaseFile {
   private final String id;
   private final int order;
@@ -78,6 +79,7 @@ public final class CaseFile {
     return evidences;
   }
 
+  // PIC Achmad (F4). Menambahkan bukti latihan ke salinan CaseFile tanpa mengubah berkas asli.
   public CaseFile withEvidence(Evidence evidence) {
     var updated = new ArrayList<>(evidences);
     updated.add(evidence);

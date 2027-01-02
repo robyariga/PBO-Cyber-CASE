@@ -1,5 +1,6 @@
 package id.cybercase.domain;
 
+/** PIC Roby (F1). Model akun investigator untuk autentikasi dan sesi. */
 public final class Investigator {
   private final long id;
   private final String username;

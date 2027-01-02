@@ -2,6 +2,7 @@ package id.cybercase.domain;
 
 import java.util.Map;
 
+/** PIC Fijar (F2). Progres pemain: XP, level, dan skor terbaik untuk membuka kasus. */
 public final class PlayerProgress {
   private final int xp;
   private final int level;

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+/** PIC Achmad (F4). Bukti lalu lintas jaringan: validasi metadata, latihan, dan analisis risiko. */
 public final class NetworkEvidence extends Evidence {
   private static final String OCTET = "(?:0|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5])";
   private static final Pattern IPV4 = Pattern.compile(OCTET + "(?:\\." + OCTET + "){3}");
@@ -44,6 +45,7 @@ public final class NetworkEvidence extends Evidence {
     payloadAvailable = false;
   }
 
+  // PIC Achmad (F4). Membuat bukti latihan jaringan dengan validasi metadata.
   public static NetworkEvidence practice(String id, String src, String dst, String port,
       String bytes, boolean approved) {
     if (src == null || !IPV4.matcher(src).matches())
@@ -89,6 +91,7 @@ public final class NetworkEvidence extends Evidence {
         : approvedDestination ? "terdaftar" : "tidak terdaftar";
   }
 
+  // PIC Achmad (F4). Penerapan kontrak metadata pada bukti jaringan.
   @Override
   public Map<String, String> getMetadata() {
     Map<String, String> fields = new LinkedHashMap<>();
@@ -110,6 +113,7 @@ public final class NetworkEvidence extends Evidence {
         + (bytesSent == null ? "" : " / " + bytesSent + " byte") + " / tujuan " + destinationStatus();
   }
 
+  // PIC Achmad (F4). Analisis risiko lalu lintas jaringan berdasarkan tujuan, volume, dan port.
   @Override
   public List<Finding> analyze() {
     boolean unregistered = Boolean.FALSE.equals(approvedDestination);

@@ -5,7 +5,10 @@ import id.cybercase.infra.CaseRepository;
 import id.cybercase.infra.CaseRepository.Run;
 import java.util.*;
 
-/** Mengatur satu alur permainan. Penilaian dan penyimpanan ditangani kelas terpisah. */
+/**
+ * Mengatur satu alur permainan. Penilaian dan penyimpanan ditangani kelas terpisah.
+ * PIC Fijar (F2), Diertri (F5), dan Edwardo (F6) pada bagian masing-masing.
+ */
 public final class GameSession {
   private final CaseRepository db;
   private final DeskService desks;
@@ -26,12 +29,14 @@ public final class GameSession {
   }
 
   // Urutan katalog menentukan prasyarat kasus, termasuk kasus dengan ID nonnumerik.
+  // PIC Fijar (F2). Prasyarat kasus berdasarkan urutan katalog.
   private String previous(CaseFile current) {
     var catalog = cases.list();
     int index = catalog.indexOf(current);
     return index <= 0 ? null : catalog.get(index - 1).getId();
   }
 
+  // PIC Fijar (F2). Progres, XP, level, dan skor terbaik pemain.
   public PlayerProgress progress(Investigator u) {
     Map<String, Integer> best = db.findBestScores(u.getId());
     int totalScore = 0;
@@ -42,6 +47,7 @@ public final class GameSession {
     return new PlayerProgress(xp, 1 + xp / 500, best);
   }
 
+  // PIC Fijar (F2). State permainan: progres, katalog misi, posisi, dan riwayat.
   public synchronized Map<String, Object> state(Investigator u) {
     PlayerProgress p = progress(u);
     CaseRepository.Position position = db.findPosition(u.getId());
@@ -91,6 +97,7 @@ public final class GameSession {
     return state;
   }
 
+  // PIC Fijar (F2). Tampilan percobaan aktif untuk state().
   private Map<String, Object> runView(Run run, Investigator u) {
     CaseFile c = cases.get(run.getCaseId());
     long id = run.getId();
@@ -134,6 +141,7 @@ public final class GameSession {
     return view;
   }
 
+  // PIC Fijar (F2). Pengelolaan percobaan aktif.
   private Run active(Investigator u) {
     return db.findActiveRun(u.getId())
         .orElseThrow(() -> new ApiException(409, "Terima kasus dari papan misi terlebih dahulu."));
@@ -141,6 +149,7 @@ public final class GameSession {
 
   // Tab lama boleh tetap terbuka setelah pemain mengakhiri atau mengulang kasus.
   // Jangan menerapkan catatan maupun hasil analisisnya pada percobaan yang baru.
+  // PIC Fijar (F2). Pengelolaan percobaan aktif; menolak tab lama yang sudah tidak berlaku.
   private Run active(Investigator u, Long expectedRunId) {
     Run run = active(u);
     if (expectedRunId != null && run.getId() != expectedRunId)
@@ -148,6 +157,7 @@ public final class GameSession {
     return run;
   }
 
+  // PIC Fijar (F2). Memulai kasus baru setelah memeriksa prasyarat katalog.
   public synchronized Map<String, Object> start(Investigator u, String caseId) {
     CaseFile c = cases.get(caseId);
     if (!progress(u).isUnlocked(previous(c)))
@@ -165,11 +175,13 @@ public final class GameSession {
         });
   }
 
+  // PIC Diertri (F5). Inspeksi metadata bukti pada percobaan aktif.
   public synchronized Map<String, Object> inspect(Investigator u, String evidenceId) {
     Run run = active(u);
     return EvidenceService.inspect(cases.get(run.getCaseId()).evidence(evidenceId));
   }
 
+  // PIC Diertri (F5). Analisis bukti dan pencatatan temuan.
   public Map<String, Object> analyze(Investigator u, String evidenceId) {
     return analyze(u, evidenceId, Set.of());
   }
@@ -178,6 +190,7 @@ public final class GameSession {
     return analyze(u, evidenceId, indicators, null);
   }
 
+  // PIC Diertri (F5). Analisis bukti dengan indikator; temuan disimpan secara transaksional.
   public synchronized Map<String, Object> analyze(
       Investigator u, String evidenceId, Set<String> indicators, Long expectedRunId) {
     // Satu bukti bisa menghasilkan beberapa temuan. Simpan semuanya atau batalkan
@@ -194,6 +207,7 @@ public final class GameSession {
     });
   }
 
+  // PIC Fijar (F2). Wawancara petugas pada kasus aktif.
   public synchronized Map<String, Object> interview(Investigator u, String npc) {
     Run run = active(u);
     CaseFile c = cases.get(run.getCaseId());
@@ -219,17 +233,21 @@ public final class GameSession {
       if(run.getId()!=runId) throw new ApiException(403,"Percobaan ini tidak aktif untuk akunmu.");
       CaseDesk desk=db.desk(runId,u.getId());
       if(desk.revision!=revision) throw new ApiException(409,"Ada perubahan di tab lain. Muat ulang untuk melanjutkan.");
+      // PIC Fijar (F2). Alur dialog: menyimpan pertanyaan dan jawaban petugas.
       if(npc!=null) desks.ask(run,desk,npc,question);
+      // PIC Diertri (F5). Pengelolaan papan: posisi simpul dan hubungan antar-bukti.
       else desks.arrange(run,desk,points,links);
       desks.save(u,run,desk,false);
       return state(u);
     });
   }
 
+  // PIC Diertri (F5). Catatan investigator pada percobaan aktif.
   public Map<String, Object> notes(Investigator u, String notes) {
     return notes(u, notes, null);
   }
 
+  // PIC Diertri (F5). Validasi dan penyimpanan catatan investigator.
   public synchronized Map<String, Object> notes(Investigator u, String notes, Long expectedRunId) {
     if (notes.length() > 4000) throw new ApiException(400, "Catatan maksimal 4000 karakter.");
     Run run = active(u, expectedRunId);
@@ -237,12 +255,16 @@ public final class GameSession {
     return state(u);
   }
 
+  // PIC Fijar (F2). Validasi dan penyimpanan posisi investigator di kantor.
   public synchronized void position(Investigator u, double x, double y) {
     if (!floor.canStand(x, y))
       throw new ApiException(400, "Posisi harus berada di lantai kosong.");
     db.savePosition(u.getId(), x, y);
   }
 
+  // PIC Diertri (F5). Validasi pengiriman dan penilaian investigasi.
+  // PIC Fijar (F2). Perhitungan XP dari kenaikan skor terbaik.
+  // PIC Edwardo (F6). Penyimpanan hasil akhir dan lampiran laporan TXT.
   public synchronized Map<String, Object> submit(
       Investigator u, Verdict verdict, String reason, Set<String> citations, String action, long runId, int revision) {
     if (reason.trim().length() < 30 || reason.length() > 2000)
@@ -262,15 +284,19 @@ public final class GameSession {
             throw new ApiException(400, "Pilih setidaknya satu bukti yang sudah dianalisis.");
           boolean interviewed = db.hasInterview(inv.getId(), inv.getCaseFile().getNpc());
           inv.setVerdict(verdict, reason);
+          // PIC Diertri (F5). Penilaian investigasi berdasarkan validasi dan jawaban.
           EvaluationResult result = evaluator.evaluate(inv, verdict, reason, citations, interviewed);
+          // PIC Fijar (F2). XP hanya dari kenaikan skor terbaik saat mengulang kasus.
           PlayerProgress before = progress(u);
           String caseId = inv.getCaseFile().getId();
           int best = before.getBestScores().getOrDefault(caseId, 0);
           // Mengulang kasus hanya memberi XP dari kenaikan skor terbaik.
           int earned = Math.max(0, result.getScore() - best) * 5;
           result = result.withXpEarned(earned);
+          // PIC Diertri (F5). Tindak lanjut dan transkrip hasil investigasi.
           String appendix=desks.finish(run,desk,result,action,citations,interviewed);
           desks.save(u,run,desk,citations.size()==inv.getCaseFile().getEvidences().size());
+          // PIC Edwardo (F6). Menyimpan hasil akhir, skor terbaik, dan laporan beserta lampiran TXT.
           db.closeRun(inv.getId(), verdict, reason, result, citations);
           db.saveBestScore(u.getId(), caseId, result.getScore());
           reports.saveSnapshot(u, inv.getId(), result, appendix);
@@ -282,9 +308,11 @@ public final class GameSession {
         });
   }
 
+  // PIC Edwardo (F6). Pembuatan laporan investigasi yang sudah selesai.
   public synchronized String report(Investigator u, long id) {
     return reports.generate(u, id);
   }
+  // PIC Fijar (F2). Kelayakan sertifikat: semua kasus lulus.
   public synchronized CampaignSummary certificate(Investigator u) {
     var summary = CampaignSummary.from(cases.list(), progress(u), db.campaignFacts(u.getId()));
     if (!summary.complete() || summary.certificate() == null)

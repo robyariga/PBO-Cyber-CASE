@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+/** PIC Abdul (F3). Bukti log autentikasi, simulasi login, dan aturan risiko log. */
 public final class LogEvidence extends Evidence {
   public static final int LOGIN_THRESHOLD = 5;
   private static final DateTimeFormatter LOG_TIME =
@@ -35,7 +36,10 @@ public final class LogEvidence extends Evidence {
     successfulLogin = success;
   }
 
-  /** Data latihan dibuat terpisah dari daftar bukti kasus. */
+  /**
+   * Data latihan dibuat terpisah dari daftar bukti kasus.
+   * PIC Abdul (F3). Membuat bukti log simulasi dan memvalidasi input IPv4 serta jumlah login gagal.
+   */
   public static LogEvidence simulateLogin(String ip, int failures, boolean success) {
     String[] parts = ip == null ? new String[0] : ip.strip().split("\\.", -1);
     if (parts.length != 4) throw new IllegalArgumentException("Masukkan alamat IPv4 yang valid.");
@@ -60,6 +64,7 @@ public final class LogEvidence extends Evidence {
         + (successfulLogin ? "Pengguna kemudian berhasil masuk." : "Tidak ada login yang berhasil setelah itu.");
   }
 
+  // PIC Abdul (F3). Aturan risiko log: ambang login gagal, login berhasil, dan pola log.
   @Override
   public List<Finding> analyze() {
     if (failedAttempts >= LOGIN_THRESHOLD && successfulLogin)

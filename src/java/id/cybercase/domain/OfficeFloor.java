@@ -7,6 +7,7 @@ import java.util.Map;
  * Peta bersama Java dan browser dari web/office.json.
  * Setiap persegi panjang menyimpan [kiri, atas, kanan, bawah].
  * Titik (x, y) adalah pusat telapak kaki investigator pada kanvas logis.
+ * PIC Fijar (F2). Validasi posisi berdiri pada peta kantor.
  */
 public record OfficeFloor(
     List<Integer> bounds, Foot foot, Point spawn, Map<String, List<Integer>> obstacles) {

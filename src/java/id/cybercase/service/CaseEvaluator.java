@@ -5,6 +5,7 @@ import id.cybercase.domain.*;
 import id.cybercase.domain.EvaluationResult.Criterion;
 import java.util.*;
 
+/** PIC Diertri (F5). Penilaian investigasi berdasarkan temuan, rujukan, wawancara, dan alasan. */
 public final class CaseEvaluator {
   private final CaseService cases;
 

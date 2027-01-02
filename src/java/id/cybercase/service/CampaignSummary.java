@@ -4,7 +4,7 @@ import id.cybercase.domain.*;
 import id.cybercase.infra.CaseRepository.CampaignFact;
 import java.util.*;
 
-/** Reconstruct milestones from the account's campaign, including pre-existing runs. */
+/** PIC Fijar (F2). Reconstruct milestones from the account's campaign, including pre-existing runs. */
 public record CampaignSummary(
     boolean complete, int passed, int total, String grade, String completedAt,
     String certificate, int interviews, int analyzed, int evidenceCount, List<Skill> skills) {
@@ -24,6 +24,7 @@ public record CampaignSummary(
     return new Skill(name, done.size(), cases.size(), advice(cases, missing, tip));
   }
 
+  // PIC Diertri (F5). Kategori nilai akhir kampanye.
   static String grade(int total, int count) {
     if (total == count * 100) return "Sempurna";
     if (total >= count * 90) return "Istimewa";
@@ -42,6 +43,7 @@ public record CampaignSummary(
     }
     int count = cases.size();
     boolean complete = count > 0 && passed == count;
+    // PIC Diertri (F5). Rincian penilaian: kelengkapan bukti, wawancara, rujukan, dan keputusan.
     Set<String> interviews = new HashSet<>(), cited = new HashSet<>(), decisions = new HashSet<>(),
         reasons = new HashSet<>(), passedCases = new HashSet<>();
     Map<String, Set<String>> seen = new HashMap<>();

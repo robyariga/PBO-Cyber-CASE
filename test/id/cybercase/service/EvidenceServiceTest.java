@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 import org.junit.Test;
 
+/** PIC Achmad (F4) validasi & latihan; PIC Diertri (F5) penilaian; PIC Edwardo (F6) laporan lama. */
 public class EvidenceServiceTest {
   private static final String A = "a1".repeat(32), B = "b2".repeat(32);
   private final EvidenceService lab = new EvidenceService(17);
@@ -26,6 +27,7 @@ public class EvidenceServiceTest {
     return result.get(0);
   }
 
+  // PIC Achmad (F4). Validasi alamat IPv4 sumber dan tujuan.
   @Test
   public void rejectsInvalidAddressesAtEitherEnd() {
     for (String bad : new String[]{null, "", "256.0.0.0", "10.0.0", "1.2..3", "1.2.3.4.5",
@@ -37,6 +39,7 @@ public class EvidenceServiceTest {
     lab.registerNetwork("0.0.0.0", "255.255.255.255", "443", "0", true);
   }
 
+  // PIC Achmad (F4). Validasi port tujuan dan jumlah byte sebelum registrasi.
   @Test
   public void validatesPortAndBytesBeforeRegistration() {
     for (String port : new String[]{null, "", "-1", "0", "65536", "4.5", "1e2", "4294967297"})
@@ -49,6 +52,7 @@ public class EvidenceServiceTest {
     assertTrue(network("65535", max, true).getSummary().contains(":65535 / " + max));
   }
 
+  // PIC Achmad (F4). Analisis risiko jaringan: volume dan port sebagai indikator terpisah.
   @Test
   public void volumeAndPortAreIndependentIndicators() {
     assertEquals(Severity.MEDIUM, finding(network("443", "100000000", false)).getSeverity());
@@ -60,6 +64,7 @@ public class EvidenceServiceTest {
     assertTrue(review.getExplanation().contains("belum membuktikan"));
   }
 
+  // PIC Achmad (F4). Validasi nama berkas dan hash SHA-256.
   @Test
   public void rejectsBadNamesAndBothMalformedHashes() {
     for (String bad : List.of(" ", "", "dua\nbaris"))
@@ -71,6 +76,7 @@ public class EvidenceServiceTest {
     assertTrue(lab.list().isEmpty());
   }
 
+  // PIC Achmad (F4). Perbandingan hash memerlukan dua SHA-256 dan mengabaikan huruf besar/kecil.
   @Test
   public void comparisonNeedsTwoHashesAndIgnoresCase() {
     Evidence same = lab.registerFile("file.pdf", "PDF", A, A.toUpperCase());
@@ -86,6 +92,7 @@ public class EvidenceServiceTest {
     }
   }
 
+  // PIC Achmad (F4). Ekstensi berbahaya dan ketidaksesuaian format berkas.
   @Test
   public void fileIndicatorsAreSeparateFromExecution() {
     for (String ext : List.of(".exe", ".bat", ".ps1")) {
@@ -100,6 +107,7 @@ public class EvidenceServiceTest {
     assertEquals(Severity.MEDIUM, finding(wrong).getSeverity());
   }
 
+  // PIC Achmad (F4). Latihan bersifat imutabel, terisolasi per sesi, dan idempoten.
   @Test
   public void practiceIsImmutableIsolatedAndIdempotent() {
     CaseFile empty = lab.getPractice();
@@ -121,6 +129,7 @@ public class EvidenceServiceTest {
     assertEquals(Severity.HIGH, lab.analyze(second.getId()).get(0).getSeverity());
   }
 
+  // PIC Achmad (F4). Kompatibilitas metadata bukti jaringan dan berkas pada skenario lama.
   @Test
   public void oldScenariosKeepUnknownValuesAndStoredFlags() {
     CaseService cases = new CaseService(List.of("""
@@ -139,6 +148,7 @@ public class EvidenceServiceTest {
     assertEquals(Severity.HIGH, finding(old.evidence("flag")).getSeverity());
   }
 
+  // PIC Diertri (F5). Penilaian hanya menghitung ID bukti yang unik.
   @Test
   public void scoringCountsDistinctEvidenceIdsOnly() {
     CaseService cases = new CaseService(List.of("""
@@ -154,6 +164,7 @@ public class EvidenceServiceTest {
     assertEquals(10 + 5 + 35, score.getScore());
   }
 
+  // PIC Edwardo (F6). Format temuan lama hanya dirapikan pada bagian temuan laporan.
   @Test
   public void legacyReportFormatsOnlyGeneratedFindings() {
     String old = "Proxy hanya merekam metadata koneksi TLS; payload terenkripsi tidak tersedia."
@@ -169,6 +180,7 @@ public class EvidenceServiceTest {
     assertEquals(formatted, ReportService.formatStoredFindings(formatted));
   }
 
+  // PIC Diertri (F5). Penanda indikator tampil sebagai baris terpisah di jurnal dan laporan.
   @Test
   public void markedDetailsUseSeparateLinesInJournalAndReport() {
     Investigation inv = new Investigation(1, lab.getPractice(), new Investigator(17, "tester", "Tester"));
@@ -181,6 +193,7 @@ public class EvidenceServiceTest {
     assertTrue(new InvestigationReport(inv).toPlainText("SUSPICIOUS", "Contoh", 80).contains(text));
   }
 
+  // PIC Achmad (F4). Metadata seed bukti jaringan dan berkas bertahan saat inspeksi.
   @Test
   public void seedMetadataAndCitationsSurviveInspection() throws IOException {
     List<String> rows = new ArrayList<>();

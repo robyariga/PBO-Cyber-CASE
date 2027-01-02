@@ -11,6 +11,7 @@ import java.util.*;
 import org.junit.Before;
 import org.junit.Test;
 
+/** PIC Fijar (F2). Ringkasan kampanye; bagian penilaian oleh PIC Diertri (F5). */
 public class CampaignSummaryTest {
   private List<CaseFile> cases;
 
@@ -29,6 +30,7 @@ public class CampaignSummaryTest {
         Map.of("case-1", 100, "case-2", 100, "case-3", last)), facts);
   }
 
+  // PIC Diertri (F5). Setiap kasus harus lulus meskipun total skor tinggi.
   @Test
   public void eachCaseMustPassEvenWithHighTotal() {
     var incomplete = summary(65, List.of());
@@ -39,12 +41,14 @@ public class CampaignSummaryTest {
     assertTrue(summary(70, List.of()).complete());
   }
 
+  // PIC Diertri (F5). Batas kategori nilai untuk tiga kasus.
   @Test
   public void allGradeBoundaries() {
     assertEquals(List.of("Baik","Baik","Sangat Baik","Sangat Baik","Istimewa","Istimewa","Sempurna"),
         List.of(210,239,240,269,270,299,300).stream().map(n -> CampaignSummary.grade(n, 3)).toList());
   }
 
+  // PIC Fijar (F2). Sertifikat pertama bertahan saat mengulang; render PDF oleh PIC Edwardo (F6).
   @Test
   public void completedRunsCountOnceAndFirstCertificateSurvivesRetries() throws IOException {
     List<CampaignFact> facts = new ArrayList<>();
@@ -67,6 +71,7 @@ public class CampaignSummaryTest {
     assertEquals("%PDF-",new String(pdf,0,5,StandardCharsets.US_ASCII));
   }
 
+  // PIC Fijar (F2). Bukti aktif dihitung tanpa memberi kredit evaluasi atau latihan.
   @Test
   public void activeEvidenceCountsWithoutAwardingEvaluationOrPracticeCredit() {
     var fact = new CampaignFact(12,"case-1",0,null,"auth-log","raka",0,0,false);
@@ -79,6 +84,7 @@ public class CampaignSummaryTest {
     assertFalse(s.complete());
   }
 
+  // PIC Diertri (F5). Saran hanya menyebut kasus dengan kriteria yang belum terpenuhi.
   @Test
   public void adviceOnlyNamesCasesWhereTheCriterionIsMissing() {
     var first = new CampaignFact(1,"case-1",100,"2026-12-27","auth-log","raka",3,15,true);
@@ -91,6 +97,7 @@ public class CampaignSummaryTest {
     assertEquals("",skills.get(5).tip());
   }
 
+  // PIC Diertri (F5). Batas kategori nilai untuk lima kasus.
   @Test public void fiveCaseGradeBoundaries() {
     assertEquals(List.of("Baik","Sangat Baik","Istimewa","Istimewa","Sempurna"),
         List.of(399,400,450,499,500).stream().map(n -> CampaignSummary.grade(n, 5)).toList());

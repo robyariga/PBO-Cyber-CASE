@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
-/** Selects the JSP view for the office and login screen. */
+/** PIC Roby (F1). Selects the JSP view for the office and login screen. */
 @WebServlet(urlPatterns = {"", "/index.jsp"})
 public final class OfficeServlet extends HttpServlet {
   @Override

@@ -9,8 +9,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/** Persistence operations used by the application. The implementation owns the SQL and mapping. */
+/**
+ * Persistence operations used by the application. The implementation owns the SQL and mapping.
+ * PIC Edwardo (F6). Koordinator kontrak penyimpanan.
+ */
 public interface CaseRepository {
+  // PIC Fijar (F2). Kontrak katalog kasus.
   List<String> listCaseContents();
 
   Optional<String> findCaseContent(String caseId);
@@ -19,6 +23,7 @@ public interface CaseRepository {
 
   boolean deleteCaseContent(String caseId);
 
+  // PIC Roby (F1). Kontrak akun dan sesi autentikasi.
   Optional<Credentials> findCredentials(String username);
 
   Investigator createInvestigator(String username, String displayName, String passwordHash);
@@ -31,51 +36,68 @@ public interface CaseRepository {
 
   void deleteSession(String tokenHash);
 
+  // PIC Fijar (F2). Kontrak posisi investigator.
   Position findPosition(long userId);
 
   void savePosition(long userId, double x, double y);
 
+  // PIC Fijar (F2). Kontrak skor terbaik pemain.
   Map<String, Integer> findBestScores(long userId);
 
+  // PIC Fijar (F2). Kontrak percobaan aktif.
   Optional<Run> findActiveRun(long userId);
 
+  // PIC Edwardo (F6). Kontrak riwayat percobaan yang sudah selesai.
   Optional<Run> findClosedRun(long runId, long userId);
 
   List<RunSummary> listRecentClosedRuns(long userId);
 
   // Only campaign observations, never practice data or the player's free text.
+  // PIC Fijar (F2). Fakta kampanye untuk ringkasan progres.
   record CampaignFact(long runId, String caseId, int score, String completedAt,
       String evidenceId, String npc, int citations, int rationalePoints, boolean correct) {}
 
   List<CampaignFact> campaignFacts(long userId);
 
+  // PIC Fijar (F2). Kontrak percobaan kasus.
   void createRun(long userId, String caseId);
 
+  // PIC Diertri (F5). Kontrak data temuan investigasi.
   List<Finding> listFindings(long runId);
 
   void saveFinding(long runId, Finding finding);
 
+  // PIC Fijar (F2). Kontrak data wawancara petugas.
   boolean hasInterview(long runId, String npcId);
 
   void saveInterview(long runId, String npcId);
 
+  // PIC Diertri (F5). Kontrak catatan investigator.
   void saveNotes(long runId, String notes);
 
+  // PIC Diertri (F5). Kontrak papan investigasi.
   id.cybercase.domain.CaseDesk desk(long runId, long userId);
+  // PIC Fijar (F2). Kontrak penghargaan investigator.
   Set<String> awards(long userId);
+  // PIC Diertri (F5). Menyimpan papan investigasi.
   void saveDesk(long runId, long userId, id.cybercase.domain.CaseDesk desk);
 
+  // PIC Edwardo (F6). Kontrak penyimpanan hasil akhir percobaan.
   void closeRun(
       long runId, Verdict verdict, String reason, EvaluationResult result, Set<String> citations);
 
+  // PIC Fijar (F2). Kontrak skor terbaik.
   void saveBestScore(long userId, String caseId, int score);
 
+  // PIC Edwardo (F6). Kontrak laporan investigasi.
   Optional<String> findReport(long runId);
 
   void saveReport(long runId, String reportText);
 
+  // PIC Edwardo (F6). Kontrak transaksi repository.
   <T> T transaction(Work<T> work);
 
+  // PIC Roby (F1). Kredensial akun investigator.
   final class Credentials {
     private final Investigator investigator;
     private final String passwordHash;
@@ -94,6 +116,7 @@ public interface CaseRepository {
     }
   }
 
+  // PIC Fijar (F2). Posisi investigator di kantor.
   final class Position {
     private final double x;
     private final double y;
@@ -112,6 +135,7 @@ public interface CaseRepository {
     }
   }
 
+  // PIC Fijar (F2). Data percobaan investigasi.
   final class Run {
     private final long id;
     private final String caseId;
@@ -174,6 +198,7 @@ public interface CaseRepository {
     }
   }
 
+  // PIC Edwardo (F6). Ringkasan percobaan untuk riwayat.
   final class RunSummary {
     private final long id;
     private final String caseId;
@@ -204,6 +229,7 @@ public interface CaseRepository {
     }
   }
 
+  // PIC Edwardo (F6). Unit kerja transaksi repository.
   @FunctionalInterface
   interface Work<T> {
     T run();

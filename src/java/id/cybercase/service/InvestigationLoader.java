@@ -5,7 +5,7 @@ import id.cybercase.domain.Investigator;
 import id.cybercase.infra.CaseRepository;
 import id.cybercase.infra.CaseRepository.Run;
 
-/** Rebuilds an investigation and its owned findings from a persisted run. */
+/** PIC Edwardo (F6). Rebuilds an investigation and its owned findings from a persisted run. */
 final class InvestigationLoader {
   private final CaseRepository repository;
   private final CaseService cases;

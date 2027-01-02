@@ -8,6 +8,7 @@ import java.util.*;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
+/** PIC Roby (F1). Registrasi, autentikasi, dan manajemen sesi investigator. */
 public final class AuthService {
   private final CaseRepository db;
   private final SecureRandom random = new SecureRandom();

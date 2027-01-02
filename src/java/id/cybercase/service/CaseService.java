@@ -5,6 +5,7 @@ import id.cybercase.domain.*;
 import id.cybercase.infra.*;
 import java.util.*;
 
+/** PIC Fijar (F2). Katalog kasus, pemuatan berkas kasus, dan kunci jawaban. */
 public final class CaseService {
   private final Map<String, CaseFile> cases = new LinkedHashMap<>();
   private final Map<String, JsonNode> keys = new HashMap<>();
@@ -25,6 +26,7 @@ public final class CaseService {
             station = t(e, "station");
         evidence.add(
             switch (t(e, "type")) {
+              // PIC Abdul (F3). Pemetaan bukti bertipe LOG.
               case "LOG" ->
                   new LogEvidence(
                       id,
@@ -34,6 +36,7 @@ public final class CaseService {
                       station,
                       e.path("failures").asInt(),
                       e.path("success").asBoolean());
+              // PIC Achmad (F4). Pemetaan bukti bertipe NETWORK.
               case "NETWORK" ->
                   new NetworkEvidence(
                       id,
@@ -44,6 +47,7 @@ public final class CaseService {
                       e.path("bytes").isIntegralNumber() && e.path("bytes").canConvertToLong()
                           ? e.path("bytes").longValue() : null,
                       flag(e, "approved"));
+              // PIC Achmad (F4). Pemetaan bukti bertipe FILE.
               case "FILE" ->
                   new FileEvidence(
                       id,
@@ -90,6 +94,7 @@ public final class CaseService {
     return c;
   }
 
+  // PIC Diertri (F5). Kunci jawaban kasus untuk evaluasi dan papan.
   JsonNode answerKey(String id) {
     return keys.get(id);
   }

@@ -5,6 +5,7 @@ import id.cybercase.infra.Json;
 import java.util.*;
 import org.junit.Test;
 
+/** PIC Fijar (F2). Pengujian naskah dialog per kasus, petugas, dan pertanyaan. */
 public class DialogueBookTest {
   @Test public void allCasesHaveDistinctAnswersForEachPersonAndPieceOfEvidence() throws Exception {
     try (var input = DialogueBookTest.class.getResourceAsStream("/database/seed.json")) {

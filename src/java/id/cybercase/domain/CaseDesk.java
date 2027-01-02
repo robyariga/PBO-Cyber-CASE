@@ -2,24 +2,31 @@ package id.cybercase.domain;
 
 import java.util.*;
 
-/** Buku kerja satu percobaan. Rujukan di papan adalah pendapat investigator. */
+/**
+ * Buku kerja satu percobaan. Rujukan di papan adalah pendapat investigator.
+ * PIC Diertri (F5). Model papan investigasi.
+ */
 public final class CaseDesk {
   public record Point(int x, int y) {}
   public record Link(String from, String to, String kind, boolean cite) {}
+  // PIC Fijar (F2). Dialog investigator dengan petugas.
   public record Turn(String npc, String question, String prompt, String reply) {}
   public record Pin(String type, String label) {}
 
   public Map<String, Point> positions = new LinkedHashMap<>();
   public List<Link> links = new ArrayList<>();
   public List<Turn> turns = new ArrayList<>();
+  // PIC Fijar (F2). Penghargaan yang dikumpulkan investigator.
   public Set<String> awards = new LinkedHashSet<>();
   public String ending = "";
   public int revision;
 
+  // PIC Fijar (F2). Mengetahui apakah dialog tertentu sudah ditanyakan.
   public boolean asked(String npc, String question) {
     return turns.stream().anyMatch(t -> t.npc().equals(npc) && t.question().equals(question));
   }
 
+  // PIC Diertri (F5). Validasi dan penyimpanan posisi serta hubungan di papan.
   public void arrange(Map<String, Pin> pins, Map<String, Point> points, List<Link> edges) {
     if (!pins.keySet().containsAll(points.keySet()) || edges.size() > 36)
       throw new IllegalArgumentException("Papan tidak sesuai dengan temuan.");

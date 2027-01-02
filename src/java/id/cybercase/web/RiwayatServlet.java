@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
+/** PIC Edwardo (F6). Halaman riwayat investigasi yang sudah selesai. */
 @WebServlet("/riwayat")
 public final class RiwayatServlet extends HttpServlet {
     @Override
@@ -22,6 +23,7 @@ public final class RiwayatServlet extends HttpServlet {
         CaseService cases = (CaseService) getServletContext().getAttribute("caseService");
         response.setHeader("Cache-Control", "no-store");
 
+        // PIC Roby (F1). Pemeriksaan sesi investigator sebelum membuka riwayat.
         Investigator investigator;
         try {
             investigator = auth.require(GameServlet.cookie(request));
@@ -33,6 +35,7 @@ public final class RiwayatServlet extends HttpServlet {
             return;
         }
 
+        // PIC Edwardo (F6). Memuat riwayat pemain dan daftar kasus untuk tampilan.
         request.setAttribute("riwayat", repository.listRecentClosedRuns(investigator.getId()));
         request.setAttribute("kasus", cases);
         request.getRequestDispatcher("/WEB-INF/views/riwayat.jsp").forward(request, response);

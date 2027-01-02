@@ -23,10 +23,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+/** PIC Edwardo (F6). Implementasi MariaDB/JDBC untuk seluruh kontrak repository. */
 public final class MariaDBCaseRepository implements CaseRepository {
   private final ThreadLocal<Connection> currentTransaction = new ThreadLocal<>();
 
   // Konten bawaan sebelum panduan evaluasi. Jangan timpa skenario yang sudah disunting.
+  // PIC Fijar (F2). Penanda konten katalog bawaan.
   private static final Set<String> ORIGINAL_CASES = Set.of(
       "7f12dfdc61172ef8761a11f82452d859404f7ede89e37406573e71601f61a2fb",
       "74915dcc99642a013788d6af20eed985d080f82936942fcb7ad248d6fd69807c",
@@ -38,6 +40,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
       "f70f3a146b0c6b41277bc04190cecafafebdc73420487e89b8590cf5efeace40",
       "3f498da14fe4a5a2c2f99e3887f9f024c8fd57e62097e20f9c877e1a199ee4ab");
 
+  // PIC Fijar (F2). Seed katalog kasus bawaan.
   public void seedCases() {
     transaction(() -> {
       for (JsonNode content : Json.read(resource("/database/seed.json"))) {
@@ -54,6 +57,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   @Override
   public List<String> listCaseContents() {
     // Gunakan naskah baru saat memuat kasus bawaan lama tanpa mengubah data di MariaDB.
+    // PIC Fijar (F2). Query katalog kasus dan migrasi naskah bawaan.
     Map<String, String> defaults = new LinkedHashMap<>();
     for (JsonNode content : Json.read(resource("/database/seed.json"))) {
       defaults.put(content.path("id").asText(), content.toString());
@@ -66,6 +70,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Membaca konten satu kasus dari katalog.
   public Optional<String> findCaseContent(String caseId) {
     return query("SELECT content_json FROM cases WHERE id=?", row -> row.getString(1), caseId)
         .stream()
@@ -73,6 +78,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Validasi dan penyimpanan konten kasus.
   public void saveCaseContent(String caseId, int order, String json) {
     JsonNode content = Json.read(json);
     if (caseId == null
@@ -95,11 +101,13 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Menghapus konten kasus dari katalog.
   public boolean deleteCaseContent(String caseId) {
     return update("DELETE FROM cases WHERE id=?", caseId) > 0;
   }
 
   @Override
+  // PIC Roby (F1). Query kredensial akun berdasarkan username.
   public Optional<Credentials> findCredentials(String username) {
     return query(
             "SELECT id,username,display_name,password_hash FROM users WHERE username=?",
@@ -110,6 +118,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Roby (F1). Membuat akun investigator baru.
   public Investigator createInvestigator(
       String username, String displayName, String passwordHash) {
     return withConnection(connection -> {
@@ -128,11 +137,13 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Roby (F1). Membersihkan sesi yang sudah kedaluwarsa.
   public void deleteExpiredSessions(long now) {
     update("DELETE FROM sessions WHERE expires_at<?", now);
   }
 
   @Override
+  // PIC Roby (F1). Menyimpan sesi login investigator.
   public void saveSession(String tokenHash, long userId, long expiresAt) {
     update(
         "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)",
@@ -142,6 +153,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Roby (F1). Mencari investigator dari token sesi yang masih berlaku.
   public Optional<Investigator> findSessionInvestigator(String tokenHash, long now) {
     return query(
             "SELECT u.id,u.username,u.display_name FROM users u JOIN sessions s ON s.user_id=u.id"
@@ -154,11 +166,13 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Roby (F1). Menghapus sesi saat logout.
   public void deleteSession(String tokenHash) {
     update("DELETE FROM sessions WHERE token_hash=?", tokenHash);
   }
 
   @Override
+  // PIC Fijar (F2). Membaca posisi investigator.
   public Position findPosition(long userId) {
     return query(
             "SELECT x,y FROM users WHERE id=?",
@@ -170,11 +184,13 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Menyimpan posisi investigator.
   public void savePosition(long userId, double x, double y) {
     update("UPDATE users SET x=?,y=? WHERE id=?", x, y, userId);
   }
 
   @Override
+  // PIC Fijar (F2). Query skor terbaik per kasus.
   public Map<String, Integer> findBestScores(long userId) {
     Map<String, Integer> scores = new LinkedHashMap<>();
     for (Map.Entry<String, Integer> entry :
@@ -189,6 +205,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Query percobaan aktif investigator.
   public Optional<Run> findActiveRun(long userId) {
     return query(
             "SELECT id,case_id,notes,verdict,reason,score,citations_json,completed_at"
@@ -200,6 +217,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Edwardo (F6). Query percobaan selesai untuk laporan.
   public Optional<Run> findClosedRun(long runId, long userId) {
     return query(
             "SELECT id,case_id,notes,verdict,reason,score,citations_json,completed_at"
@@ -212,6 +230,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Edwardo (F6). Query riwayat percobaan selesai.
   public List<RunSummary> listRecentClosedRuns(long userId) {
     return query(
         "SELECT id,case_id,score,completed_at FROM investigations WHERE user_id=? AND"
@@ -226,6 +245,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Query fakta kampanye untuk ringkasan progres.
   public List<CampaignFact> campaignFacts(long userId) {
     return query(
         """
@@ -247,11 +267,13 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Membuat percobaan kasus baru.
   public void createRun(long userId, String caseId) {
     update("INSERT INTO investigations(user_id,case_id) VALUES(?,?)", userId, caseId);
   }
 
   @Override
+  // PIC Diertri (F5). Query temuan investigasi.
   public List<Finding> listFindings(long runId) {
     return query(
         "SELECT finding_json FROM findings WHERE run_id=?",
@@ -266,6 +288,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Diertri (F5). Menyimpan temuan investigasi.
   public void saveFinding(long runId, Finding finding) {
     update(
         "INSERT INTO findings(run_id,evidence_id,finding_json) VALUES(?,?,?)"
@@ -276,6 +299,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Memeriksa apakah petugas sudah diwawancarai.
   public boolean hasInterview(long runId, String npcId) {
     return !query(
             "SELECT 1 FROM interviews WHERE run_id=? AND npc_id=?",
@@ -286,16 +310,19 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Menyimpan catatan wawancara petugas.
   public void saveInterview(long runId, String npcId) {
     update("INSERT INTO interviews(run_id,npc_id) VALUES(?,?) ON DUPLICATE KEY UPDATE run_id=run_id", runId, npcId);
   }
 
   @Override
+  // PIC Diertri (F5). Menyimpan catatan investigator.
   public void saveNotes(long runId, String notes) {
     update("UPDATE investigations SET notes=? WHERE id=?", notes, runId);
   }
 
   @Override
+  // PIC Diertri (F5). Membaca papan investigasi tersimpan.
   public CaseDesk desk(long runId, long userId) {
     return query("SELECT JSON_EXTRACT(feedback_json,'$.desk') FROM investigations WHERE id=? AND user_id=?",
         row -> row.getString(1)==null ? new CaseDesk() :
@@ -304,6 +331,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Mengumpulkan penghargaan investigator dari percobaan.
   public Set<String> awards(long userId) {
     var all=new java.util.LinkedHashSet<String>();
     for(String value:query("SELECT JSON_EXTRACT(feedback_json,'$.desk.awards') FROM investigations"
@@ -313,6 +341,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Diertri (F5). Menyimpan papan investigasi.
   public void saveDesk(long runId, long userId, CaseDesk desk) {
     int changed=update("UPDATE investigations SET feedback_json=JSON_SET(COALESCE(feedback_json,'{}'),"
         +"'$.desk',JSON_EXTRACT(?,'$')) WHERE id=? AND user_id=? AND status='ACTIVE'",
@@ -321,6 +350,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Edwardo (F6). Menyimpan hasil akhir dan menutup percobaan.
   public void closeRun(
       long runId, Verdict verdict, String reason, EvaluationResult result, Set<String> citations) {
     update(
@@ -335,6 +365,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Fijar (F2). Menyimpan skor terbaik kasus.
   public void saveBestScore(long userId, String caseId, int score) {
     update(
         "INSERT INTO progress(user_id,case_id,best_score) VALUES(?,?,?)"
@@ -345,6 +376,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Edwardo (F6). Membaca laporan tersimpan.
   public Optional<String> findReport(long runId) {
     return query("SELECT report_text FROM reports WHERE run_id=?", row -> row.getString(1), runId)
         .stream()
@@ -352,15 +384,18 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
+  // PIC Edwardo (F6). Menyimpan laporan investigasi.
   public void saveReport(long runId, String reportText) {
     update("INSERT INTO reports(run_id,report_text) VALUES(?,?) ON DUPLICATE KEY UPDATE run_id=run_id", runId, reportText);
   }
 
+  // PIC Roby (F1). Mapping baris akun investigator.
   private Investigator readInvestigator(ResultSet row) throws SQLException {
     return new Investigator(
         row.getLong("id"), row.getString("username"), row.getString("display_name"));
   }
 
+  // PIC Fijar (F2). Mapping baris percobaan investigasi.
   private Run readRun(ResultSet row) throws SQLException {
     String verdict = row.getString("verdict");
     return new Run(
@@ -374,6 +409,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
         row.getString("completed_at"));
   }
 
+  // PIC Edwardo (F6). Pembacaan resource SQL/seed.
   private static String resource(String path) {
     try (InputStream input = MariaDBCaseRepository.class.getResourceAsStream(path)) {
       if (input == null) throw new IllegalStateException("Resource tidak ditemukan: " + path);
@@ -383,6 +419,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
     }
   }
 
+  // PIC Edwardo (F6). Eksekusi query JDBC.
   private <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
     return withConnection(connection -> {
       try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -396,6 +433,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
     });
   }
 
+  // PIC Edwardo (F6). Eksekusi update JDBC.
   private int update(String sql, Object... args) {
     return withConnection(connection -> {
       try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -405,10 +443,12 @@ public final class MariaDBCaseRepository implements CaseRepository {
     });
   }
 
+  // PIC Edwardo (F6). Pengikatan parameter prepared statement.
   private void bind(PreparedStatement statement, Object[] args) throws SQLException {
     for (int i = 0; i < args.length; i++) statement.setObject(i + 1, args[i]);
   }
 
+  // PIC Edwardo (F6). Pengelolaan koneksi JDBC dan pemakaian transaksi aktif.
   private <T> T withConnection(SqlWork<T> work) {
     Connection active = currentTransaction.get();
     try {
@@ -421,6 +461,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
     }
   }
 
+  // PIC Edwardo (F6). Transaksi database: commit dan rollback.
   @Override
   public synchronized <T> T transaction(Work<T> work) {
     if (currentTransaction.get() != null) {
@@ -448,11 +489,13 @@ public final class MariaDBCaseRepository implements CaseRepository {
     }
   }
 
+  // PIC Edwardo (F6). Unit kerja JDBC.
   @FunctionalInterface
   private interface SqlWork<T> {
     T run(Connection connection) throws SQLException;
   }
 
+  // PIC Edwardo (F6). Pemetaan baris hasil query.
   @FunctionalInterface
   private interface RowMapper<T> {
     T read(ResultSet row) throws SQLException;

@@ -3,7 +3,7 @@ package id.cybercase.domain;
 import java.util.List;
 import java.util.Map;
 
-/** An evidence object belongs to exactly one CaseFile. Subclasses implement analysis. */
+/** PIC Abdul (F3). Kontrak abstrak bukti; subclass mengimplementasikan analisis. */
 public abstract class Evidence {
   private final String id, title, source, raw, station;
 

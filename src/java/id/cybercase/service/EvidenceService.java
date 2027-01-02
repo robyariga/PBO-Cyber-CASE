@@ -5,7 +5,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Satu kasus latihan per sesi HTTP. Tidak pernah masuk daftar misi atau repository. */
+/**
+ * Satu kasus latihan per sesi HTTP. Tidak pernah masuk daftar misi atau repository.
+ * PIC Achmad (F4). Latihan bukti jaringan dan berkas.
+ */
 public final class EvidenceService {
   private CaseFile practice;
 
@@ -18,10 +21,12 @@ public final class EvidenceService {
     return practice;
   }
 
+  // PIC Achmad (F4). Registrasi bukti latihan jaringan.
   public Evidence registerNetwork(String src, String dst, String port, String bytes, boolean approved) {
     return register(NetworkEvidence.practice("lab-" + UUID.randomUUID(), src, dst, port, bytes, approved));
   }
 
+  // PIC Achmad (F4). Registrasi bukti latihan berkas.
   public Evidence registerFile(String name, String signature, String actual, String baseline) {
     return register(FileEvidence.practice("lab-" + UUID.randomUUID(), name, signature, actual, baseline));
   }

@@ -6,7 +6,7 @@ import id.cybercase.domain.InvestigationReport;
 import id.cybercase.domain.Investigator;
 import id.cybercase.infra.CaseRepository;
 
-/** Generates a report from a completed run owned by the investigator. */
+/** PIC Edwardo (F6). Generates a report from a completed run owned by the investigator. */
 public final class ReportService {
   private final CaseRepository repository;
   private final InvestigationLoader loader;
@@ -50,6 +50,7 @@ public final class ReportService {
     repository.saveReport(runId, generate(investigator, runId) + evaluationText(result) + appendix);
   }
 
+  // PIC Diertri (F5). Rincian penilaian dan saran perbaikan untuk laporan.
   static String evaluationText(EvaluationResult result) {
     StringBuilder text = new StringBuilder("\nRINCIAN SKOR\n")
         .append(String.join("\n", result.getRubric())).append('\n');

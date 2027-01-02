@@ -1,5 +1,6 @@
 package id.cybercase.domain;
 
+/** PIC Diertri (F5). Model temuan investigasi: kategori, tingkat keparahan, dan penjelasan. */
 public final class Finding {
   private final String id;
   private final String evidenceId;
@@ -21,7 +22,10 @@ public final class Finding {
     this.explanation = formatLegacyText(explanation);
   }
 
-  /** Format temuan lama saat dibaca tanpa menulis ulang arsip investigasi. */
+  /**
+   * Format temuan lama saat dibaca tanpa menulis ulang arsip investigasi.
+   * PIC Edwardo (F6). Menormalkan format temuan lama pada laporan tersimpan.
+   */
   public static String formatLegacyText(String text) {
     if (text == null || !text.contains(";")) return text;
     String updated = text

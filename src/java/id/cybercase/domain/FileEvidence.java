@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+/** PIC Achmad (F4). Bukti berkas: validasi metadata, latihan, dan analisis integritas. */
 public final class FileEvidence extends Evidence {
   private static final String HEX = "[0-9a-fA-F]{64}";
   private static final Set<String> EXECUTABLE = Set.of(".exe", ".bat", ".ps1");
@@ -41,6 +42,7 @@ public final class FileEvidence extends Evidence {
     hashMatches = compare(actual, baseline, null);
   }
 
+  // PIC Achmad (F4). Membuat bukti latihan berkas dengan validasi nama dan hash SHA-256.
   public static FileEvidence practice(String id, String name, String signature, String actual, String baseline) {
     if (name == null || name.isBlank() || name.length() > 255 || name.matches("(?s).*\\p{Cntrl}.*"))
       throw new IllegalArgumentException("Nama berkas wajib diisi dalam satu baris (maksimal 255 karakter).");
@@ -81,6 +83,7 @@ public final class FileEvidence extends Evidence {
     return hashMatches == null ? "belum dapat dibandingkan" : hashMatches ? "cocok" : "berbeda";
   }
 
+  // PIC Achmad (F4). Penerapan kontrak metadata pada bukti berkas.
   @Override
   public Map<String, String> getMetadata() {
     Map<String, String> fields = new LinkedHashMap<>();
@@ -108,6 +111,7 @@ public final class FileEvidence extends Evidence {
     return "";
   }
 
+  // PIC Achmad (F4). Analisis integritas berkas: hash, ekstensi, dan penanda format.
   @Override
   public List<Finding> analyze() {
     if (getId().equals("permit")) return List.of(finding("Cakupan izin",Severity.LOW,

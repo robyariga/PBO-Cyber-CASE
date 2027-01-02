@@ -8,6 +8,7 @@ import java.io.IOException;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+/** PIC Fijar (F2). Pengujian peta kantor dan batas posisi berdiri. */
 public class OfficeFloorTest {
   private static OfficeFloor floor;
 

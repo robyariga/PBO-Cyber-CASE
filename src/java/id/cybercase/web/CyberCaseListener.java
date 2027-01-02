@@ -18,6 +18,7 @@ public final class CyberCaseListener implements ServletContextListener {
     public void contextInitialized(ServletContextEvent event) {
         ServletContext context = event.getServletContext();
         // Muat berkas yang juga digunakan browser agar batas lantai selalu sama.
+        // PIC Fijar (F2). Koordinator inisialisasi peta kantor dan GameSession.
         OfficeFloor floor;
         try (var data = context.getResourceAsStream("/office.json")) {
             if (data == null) throw new IOException("office.json tidak ditemukan");
@@ -28,11 +29,14 @@ public final class CyberCaseListener implements ServletContextListener {
             throw new IllegalStateException("Peta kantor CyberCase tidak dapat dimuat.", e);
         }
 
+        // PIC Edwardo (F6). Kesiapan repository, seed katalog, dan layanan kasus.
         MariaDBCaseRepository repository = new MariaDBCaseRepository();
         try {
             repository.seedCases();
             CaseService cases = new CaseService(repository);
+            // PIC Roby (F1). Inisialisasi AuthService untuk autentikasi dan sesi.
             context.setAttribute("authService", new AuthService(repository));
+            // PIC Fijar (F2). Koordinator GameSession untuk alur permainan.
             context.setAttribute("gameSession", new GameSession(repository, cases, floor));
             context.setAttribute("caseRepository", repository);
             context.setAttribute("caseService", cases);
@@ -45,6 +49,7 @@ public final class CyberCaseListener implements ServletContextListener {
     @Override
     public void contextDestroyed(ServletContextEvent event) {
         // JDBC drivers loaded by this web application must be deregistered on redeploy.
+        // PIC Edwardo (F6). Pelepasan driver JDBC saat aplikasi dihentikan.
         ClassLoader appLoader = getClass().getClassLoader();
         java.sql.DriverManager.drivers()
                 .filter(driver -> driver.getClass().getClassLoader() == appLoader)

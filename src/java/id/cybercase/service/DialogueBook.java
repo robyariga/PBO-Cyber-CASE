@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /** Naskah disimpan per kasus, petugas, dan pertanyaan. Hanya pertanyaan yang terbuka dikirim ke pemain. */
+// PIC Fijar (F2). Memuat dan melayani naskah dialog per kasus, petugas, dan pertanyaan.
 final class DialogueBook {
   private static final JsonNode SCRIPT = readScript();
 

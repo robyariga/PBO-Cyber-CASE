@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import javax.imageio.ImageIO;
 
-/** One landscape A4 page, drawn locally so no player data leaves the server. */
+/** PIC Edwardo (F6). One landscape A4 page, drawn locally so no player data leaves the server. */
 public final class CertificatePdf {
   private static final Color INK = new Color(0x15243c), TEAL = new Color(0x13665f),
       GOLD = new Color(0xac8038), PAPER = new Color(0xfffcf3);

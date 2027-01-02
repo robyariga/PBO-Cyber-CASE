@@ -5,7 +5,9 @@ import static org.junit.Assert.*;
 import id.cybercase.domain.*;
 import org.junit.Test;
 
+/** PIC Abdul (F3) dan Achmad (F4) sesuai bagian pengujian. */
 public class EvidenceTest {
+  // PIC Abdul (F3). Pengujian polimorfisme kontrak analisis bukti.
   @Test
   public void polymorphicAnalysisClassifiesRealIndicators() {
     Evidence log = new LogEvidence("a", "A", "auth", "raw", "logs", 12, true);
@@ -15,6 +17,7 @@ public class EvidenceTest {
       assertEquals(Severity.HIGH, e.analyze().get(0).getSeverity());
   }
 
+  // PIC Abdul (F3). Sinyal log aman; PIC Achmad (F4). Severity bukti jaringan dan berkas.
   @Test
   public void benignSignalsAndFailedOnlyLogRetainContext() {
     assertEquals(
@@ -34,6 +37,7 @@ public class EvidenceTest {
         new FileEvidence("c", "Judul", "Sumber", "Catatan", "files", true, "PDF").analyze().get(0).getSeverity());
   }
 
+  // PIC Abdul (F3). Aturan risiko log proses dan proxy terenkripsi.
   @Test
   public void processAndEncryptedProxyAnalysisDoNotInventBenignContext() {
     var process =
@@ -49,6 +53,7 @@ public class EvidenceTest {
     assertEquals(Severity.MEDIUM, proxy.getSeverity());
     assertTrue(proxy.getExplanation().contains("belum membuktikan"));
   }
+  // PIC Abdul (F3). Batas jumlah login gagal dan ringkasan simulasi login.
   @Test
   public void authenticationBoundaryAndSummary() {
     Evidence four = LogEvidence.simulateLogin("192.0.2.10", 4, false);
@@ -61,6 +66,7 @@ public class EvidenceTest {
         LogEvidence.simulateLogin("192.0.2.10", 5, true).analyze().get(0).getSeverity());
   }
 
+  // PIC Abdul (F3). Validasi input log dan alamat IPv4.
   @Test
   public void invalidLogIsRejected() {
     assertThrows(IllegalArgumentException.class, () ->
@@ -72,6 +78,7 @@ public class EvidenceTest {
     }
   }
 
+  // PIC Fijar (F2). Validasi ID bukti unik dalam satu CaseFile.
   @Test
   public void evidenceIdsAreUniqueWithinOneCase() {
     Evidence first = new LogEvidence("a", "Log", "gateway", "raw", "logs", 4, false);

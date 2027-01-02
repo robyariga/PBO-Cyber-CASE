@@ -2,7 +2,7 @@ package id.cybercase.domain;
 
 import java.util.*;
 
-/** Owns findings; removing a run removes its findings in the database as well. */
+/** PIC Diertri (F5). Owns findings; removing a run removes its findings in the database as well. */
 public final class Investigation {
   private final long id;
   private final CaseFile caseFile;
@@ -33,6 +33,7 @@ public final class Investigation {
     return List.copyOf(findings);
   }
 
+  // PIC Diertri (F5). Menambahkan temuan unik ke investigasi.
   public void addFinding(Finding finding) {
     for (Finding existing : findings) {
       if (existing.getId().equals(finding.getId())) {
@@ -42,10 +43,14 @@ public final class Investigation {
     findings.add(finding);
   }
 
+  // PIC Diertri (F5). Menyatukan temuan hasil analisis ke investigasi.
+  // PIC Abdul (F3). Pemanggilan analyze() untuk bukti log.
+  // PIC Achmad (F4). Pemanggilan analyze() untuk bukti jaringan dan berkas.
   public void analyzeEvidence(Evidence evidence) {
     analyzeEvidence(evidence, Set.of());
   }
 
+  // PIC Diertri (F5). Penanda indikator pada temuan hasil analisis.
   public void analyzeEvidence(Evidence evidence, Set<String> indicators) {
     Map<String, String> fields = evidence.getMetadata();
     List<String> marked = new ArrayList<>();
