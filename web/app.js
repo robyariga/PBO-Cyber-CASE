@@ -1,4 +1,5 @@
 import { W, H } from './navigation.js?v=office5';
+import { follow } from './camera.js?v=office6';
 import { marker } from './office.js?v=office5';
 import { createStations, riskLabel } from './stations.js?v=office5';
 import { victory, achievements, countScore, badges } from './campaign.js?v=gerak5';
@@ -206,6 +207,7 @@ function questPins(target) {
     pin.classList.toggle('destination', pin.dataset.go === target);
 }
 function drawPlayerPin(p) {
+  camera.move();
   const pin = $('playerPin');
   for (const label of $('markers').children) {
     const { x, y } = pinLocations[label.dataset.go];
@@ -233,7 +235,6 @@ function goTo(target, tech = false) {
   const object = OBJECTS.find((o) => o.id === target);
   if (!object) return;
   $('world').focus({ preventScroll: true });
-  if (matchMedia('(max-width: 980px)').matches) $('world').scrollIntoView({ block: 'nearest' });
   world.go(object.x, object.y, { ...object, tab: tech ? 'task' : null });
 }
 $('markers').onclick = (e) => {
@@ -316,6 +317,20 @@ const world = new World($('world'), {
   toast,
 });
 $('interactHint').onclick = () => world.interact();
+const camera = follow($('officeView'), world.player);
+function cameraLabel() {
+  toggleSetting(
+    'cameraBtn',
+    camera.overview,
+    camera.overview ? 'Ikuti pemain (C)' : 'Lihat seluruh kantor (C)',
+    camera.overview ? 'target' : 'search'
+  );
+}
+cameraLabel();
+$('cameraBtn').onclick = () => {
+  camera.toggle();
+  cameraLabel();
+};
 // Hindari dua penulisan bersamaan. Jika pemain bergerak saat permintaan
 // berlangsung, kirim titik terbaru sesudah server menerima titik sebelumnya.
 async function savePosition() {
@@ -644,6 +659,7 @@ window.addEventListener('keydown', (e) => {
     return;
   if (e.key.toLowerCase() === 'b' && state.active) linkBoard();
   if (e.key.toLowerCase() === 't') drawers(expanded());
+  if (e.key.toLowerCase() === 'c') $('cameraBtn').click();
 });
 $('missionBtn').onclick = () => state && missions();
 $('journalBtn').onclick = () => state && journal();
@@ -1141,6 +1157,7 @@ function help() {
     <li><strong>Putuskan.</strong> Pilih kesimpulan, centang bukti, pilih tindakan dan tulis alasan. Skor ${state.passScore} membuka kasus berikutnya.</li>
   </ol>
   <p>Klik petunjuk kuning di kiri atas untuk berjalan otomatis ke depan meja. Jika berjalan sendiri, berdirilah di tanda lantai dan tekan E. Gunakan panah atau WASD untuk berjalan. Esc menutup jendela.</p>
+  <p><strong>Kamera.</strong> Tekan <kbd>C</kbd> atau gunakan tombol kamera di sebelah tombol layar penuh untuk melihat seluruh kantor atau mengikuti pemain. Kamu bisa memilih tujuan di kedua tampilan.</p>
   <button class="button secondary" data-tour="1">Coba latihan singkat</button>
   <p>Lulus semua ${state.cases.length} kasus untuk membuka sertifikat di profil. Predikat mengikuti rata-rata nilai terbaik. Mulai 80 mendapat Sangat Baik, 90 Istimewa, dan 100 Sempurna.</p>
   <h3>Kamus forensik</h3>

@@ -8,8 +8,8 @@
  <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css?v=gerak5">
  <link rel="stylesheet" href="<%= request.getContextPath() %>/style25.css?v=gerak5">
  <link rel="stylesheet" href="shift.css?v=gerak5">
- <link rel="stylesheet" href="console.css?v=office5">
- <script type="module" src="<%= request.getContextPath() %>/app.js?v=office5"></script>
+  <link rel="stylesheet" href="console.css?v=office6">
+  <script type="module" src="<%= request.getContextPath() %>/app.js?v=office6"></script>
 </head>
 <body>
 <section id="authScreen" class="auth-screen">
@@ -51,7 +51,8 @@
  <div class="tools">
   <button id="quickSound" type="button" aria-pressed="false" title="Suara permainan"></button>
   <button id="howTo" title="Cara bermain" aria-label="Cara bermain">?</button><time id="clock"></time>
-  <button class="icon-btn" id="fullBtn" aria-label="Main layar penuh" title="Main layar penuh" data-icon="expand"></button>
+   <button class="icon-btn" id="cameraBtn" type="button" aria-keyshortcuts="C" aria-controls="officeView" aria-label="Lihat seluruh kantor"></button>
+   <button class="icon-btn" id="fullBtn" aria-label="Main layar penuh" title="Main layar penuh" data-icon="expand"></button>
   <button class="icon-btn" id="more" title="Pengaturan" aria-label="Pengaturan" aria-expanded="false" data-icon="gear"></button>
  </div>
  <div id="options" hidden>
@@ -61,12 +62,13 @@
   <button id="helpBtn"><i data-icon="help"></i> Panduan</button>
   <span id="saveStatus">Tersimpan</span>
  </div>
-   <div class="canvas-wrap">
-    <canvas id="world" width="1152" height="880" tabindex="0" aria-label="Berjalan dengan WASD atau panah. Tekan E untuk berinteraksi atau pilih objek di kantor."></canvas>
-    <div class="markers" id="markers"></div><div id="playerPin" aria-hidden="true"></div>
-    <button id="interactHint" class="interact-hint" hidden><kbd>E</kbd><span></span></button>
-
+   <div id="officeView">
+    <div class="canvas-wrap">
+     <canvas id="world" width="1152" height="880" tabindex="0" aria-label="Berjalan dengan WASD atau panah. Tekan E untuk berinteraksi atau pilih objek di kantor. Tekan C untuk mengganti kamera."></canvas>
+     <div class="markers" id="markers"></div><div id="playerPin" aria-hidden="true"></div>
+    </div>
    </div>
+   <button id="interactHint" class="interact-hint" hidden><kbd>E</kbd><span></span></button>
    <div class="mobile-controls">
     <button data-move="ArrowLeft" data-icon="back" aria-label="Kiri"></button><button data-move="ArrowUp" data-icon="right" aria-label="Atas"></button>
     <button data-move="ArrowDown" data-icon="right" aria-label="Bawah"></button><button data-move="ArrowRight" data-icon="right" aria-label="Kanan"></button>
