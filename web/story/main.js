@@ -1,4 +1,4 @@
-import { opening, alarm } from './opening.js?v=05';
+import { opening, alarm } from './opening.js?v=06';
 import { World, OBJECTS } from '../world.js?v=04';
 import { W, H, createFloor } from '../navigation.js?v=v2';
 import layout from '../office.json?v=office5' with { type: 'json' };
@@ -14,10 +14,10 @@ import {
   clues,
   latestClue,
   labels,
-} from './story.js?v=05';
-import { view, transition } from './scenes.js?v=05';
-import * as audio from './audio.js?v=05';
-import { bindPuzzle } from './puzzles.js?v=05';
+} from './story.js?v=06';
+import { view, transition } from './scenes.js?v=06';
+import * as audio from './audio.js?v=06';
+import { bindPuzzle } from './puzzles.js?v=06';
 
 const $ = (id) => document.getElementById(id),
   panel = $('panel'),
@@ -292,7 +292,7 @@ function journal() {
 function board() {
   modal(
     'Universitas Arunika　 /　 ' + rank(),
-    'Sesi Kedua',
+    'Akses 02.14',
     chapters
       .map((title, i) => {
         const locked = i > state.chapter,
@@ -513,7 +513,7 @@ function loginScreen() {
   if (alreadyStarted) form.reset();
 }
 function showOpening() {
-  modal('Prolog', 'Sesi Kedua', opening(audio.enabled), 'startScreen');
+  modal('Prolog', 'Akses 02.14', opening(audio.enabled), 'startScreen');
 }
 async function resume() {
   state = await api('incident');

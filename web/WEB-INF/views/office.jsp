@@ -3,7 +3,7 @@
 <html lang="id">
 <head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
- <meta name="theme-color" content="#090f1e"><title>CyberCase — Sesi Kedua</title>
+ <meta name="theme-color" content="#090f1e"><title>CyberCase — Akses 02.14</title>
  <link rel="icon" href="<%= request.getContextPath() %>/favicon.svg?v=gerak5">
  <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css?v=gerak5">
  <link rel="stylesheet" href="<%= request.getContextPath() %>/style25.css?v=gerak5">
@@ -11,7 +11,7 @@
  <link rel="stylesheet" href="explore.css?v=v2">
  <link rel="stylesheet" href="story/night.css?v=04">
  <link rel="stylesheet" href="story/opening.css?v=04">
- <script type="module" src="<%= request.getContextPath() %>/story/start.js?v=05"></script>
+ <script type="module" src="<%= request.getContextPath() %>/story/start.js?v=06"></script>
 </head>
 <body>
 <section id="authScreen" class="auth-screen">
@@ -23,13 +23,13 @@
   </div>
   <div class="teaser">
    <div class="eyebrow"><i data-icon="pin" data-size="18"></i> Universitas Arunika &nbsp; / &nbsp; 01.58 WIB</div>
-   <h2>Sesi Kedua</h2>
+   <h2>Akses 02.14</h2>
    <p>Lab komputer sudah tutup.<br>Siapa yang masuk pukul 02.14?</p>
   </div>
  </div>
  <div class="auth-form-area">
   <div class="auth-inner">
-   <div class="nightStamp"><img src="favicon.svg?v=gerak5" alt=""> SESI KEDUA <b>02 • 14</b></div>
+   <div class="nightStamp"><img src="favicon.svg?v=gerak5" alt=""> AKSES 02.14 <b>02 • 14</b></div>
    <h2 id="authTitle">Masuk ke kantor</h2>
    <p id="authSubtitle">Lanjutkan investigasimu dari jejak terakhir.</p>
    <form id="authForm" method="post">

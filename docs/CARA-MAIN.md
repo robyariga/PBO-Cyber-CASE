@@ -1,4 +1,4 @@
-# CyberCase 2.0 · Sesi Kedua
+# CyberCase 2.0 · Akses 02.14
 
 Buka [CyberCase](http://localhost:8080/cybercase/) setelah proyek berjalan. Masuk dengan akunmu atau pilih **Daftar investigator**. Waktu mengikuti cerita, jadi kamu boleh membaca petunjuk dengan santai.
 

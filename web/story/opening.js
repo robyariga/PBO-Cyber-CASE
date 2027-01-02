@@ -6,7 +6,7 @@ export function opening(soundOn) {
     <div class="mast"><span>CYBER<em>CASE</em></span><button data-nav="introSound" aria-label="${soundOn ? 'Matikan' : 'Aktifkan'} suara">${icon(soundOn ? 'sound' : 'mute', 20)} Suara ${soundOn ? 'aktif' : 'mati'}</button></div>
     <section class="overture">
       <div class="place"><i></i> UNIVERSITAS ARUNIKA　 /　 01.58 WIB</div>
-      <h1>Sesi <span>Kedua</span></h1>
+      <h1>Akses <span>02.14</span></h1>
       <p>Ini piket pertamamu sebagai <strong>analis keamanan kampus.</strong></p>
       <p>Pukul <strong>06.00</strong>, kampus akan mengirim daftar rekening <strong>1.200 penerima beasiswa</strong> ke bank. Satu nomor saja berubah, uang bisa masuk ke orang yang salah.</p>
       <p>Malam ini, tugasmu menjaga daftar itu. Raka, petugas ruang server, sudah menunggu di terminal.</p>

@@ -110,7 +110,7 @@ public final class IncidentService {
         if (index(repository.storyScore(user.getId())) != STEPS.size()-1)
             throw new ApiException(409, "Tuntaskan pemulihan untuk mengunduh laporan.");
         return """
-            CYBERCASE  /  SESI KEDUA
+            CYBERCASE  /  AKSES 02.14
             Universitas Arunika • Laporan insiden beasiswa
             Analis Respons Insiden • %s
 

@@ -42,7 +42,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
     transaction(() -> {
       // Urutan nol khusus cerita bersambung. Kasus lepas selalu berurutan positif.
       update(resource("/database/insert-case.sql"), STORY, 0,
-          Json.write(Map.of("id", STORY, "title", "Sesi Kedua", "order", 0)));
+          Json.write(Map.of("id", STORY, "title", "Akses 02.14", "order", 0)));
       for (JsonNode content : Json.read(resource("/database/seed.json"))) {
         update(
             resource("/database/insert-case.sql"),

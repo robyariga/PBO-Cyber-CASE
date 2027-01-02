@@ -24,15 +24,15 @@
     <a href="#pengujian">Pengujian</a>
   </p>
 
-  <img src="docs/sesi-kedua/piket.jpg" width="100%" alt="Awal piket di Universitas Arunika" />
-  <p><sub><strong>SESI KEDUA</strong> · Lima chapter bersambung · Tiga ruangan · Satu piket malam</sub></p>
+  <img src="docs/cybercase-v2/kantor.jpg" width="100%" alt="Kantor investigasi Universitas Arunika" />
+  <p><sub><strong>AKSES 02.14</strong> · Lima chapter bersambung · Tiga ruangan · Satu piket malam</sub></p>
 </div>
 
 ## Tentang CyberCase
 
 Pukul 01.58 di Universitas Arunika. Sebagai analis junior, kamu mengawasi pengiriman daftar beasiswa untuk 1.200 mahasiswa. Satu bunyi menandakan kegiatan rutin. Dua bunyi berarti ada sesuatu yang harus diperiksa. Mengapa komputer di lab yang sudah tutup masih mencoba masuk?
 
-**[Panduan bermain tanpa bocoran](docs/CARA-MAIN.md)** · [Jalankan di NetBeans](#mulai-cepat) · [Spesifikasi teknis cerita](docs/SESI-KEDUA.md)
+**[Panduan bermain tanpa bocoran](docs/CARA-MAIN.md)** · [Jalankan di NetBeans](#mulai-cepat) · [Spesifikasi teknis cerita](docs/AKSES-0214.md)
 
 ## Berkas kasus
 
@@ -52,8 +52,6 @@ Jam mengikuti adegan. Kamu bisa berhenti kapan saja dan kembali ke langkah yang 
 2. Klik **tujuan di atas layar** untuk berjalan dan membuka perangkat. Gunakan **WASD** atau panah untuk bergerak sendiri dan **E** untuk berinteraksi.
 3. Tekan **J** untuk membaca bukti, **M** untuk melihat chapter, **P** untuk lift dan **Esc** untuk kembali. Ikon speaker pada dialog memutar ulang suara.
 4. Seret benda ke pasangannya atau klik keduanya secara berurutan. Salah memasang kabel tidak menghapus sambungan lain.
-
-![Jalur antarmeja di kantor](docs/sesi-kedua/kantor.jpg)
 
 ### Lingkup proyek
 
@@ -173,7 +171,7 @@ Dependensi Java telah disertakan di folder [lib/](lib/).
 ### 2. Clone repository
 
 ```bash
-git clone --branch feature/sesi-kedua https://github.com/robyariga/PBO-Cyber-CASE.git
+git clone --branch feature/cybercase-v2 https://github.com/robyariga/PBO-Cyber-CASE.git
 cd PBO-Cyber-CASE
 ```
 
@@ -272,7 +270,7 @@ Repository menyediakan pengujian untuk logika analisis bukti, penilaian kasus, l
 
 | Area pengujian | File atau lokasi |
 | :--- | :--- |
-| Alur Sesi Kedua, akses ruangan, kabel dan suara | [IncidentServiceTest.java](test/id/cybercase/service/IncidentServiceTest.java) dan [story.test.mjs](test/web/story.test.mjs) |
+| Alur Akses 02.14, akses ruangan, kabel dan suara | [IncidentServiceTest.java](test/id/cybercase/service/IncidentServiceTest.java) dan [story.test.mjs](test/web/story.test.mjs) |
 | Kamera, ruang tambahan dan cerita | [explore.test.mjs](test/web/explore.test.mjs) |
 | Batas lantai dan navigasi | [OfficeFloorTest.java](test/id/cybercase/OfficeFloorTest.java) dan [terminal.test.mjs](test/web/terminal.test.mjs) |
 | Analisis polimorfik dan validasi bukti | [EvidenceTest.java](test/id/cybercase/EvidenceTest.java) |

@@ -3,7 +3,7 @@ const form = document.getElementById('authForm');
 form.addEventListener('submit', (event) => event.preventDefault());
 
 try {
-  const game = await import('./main.js?v=05');
+  const game = await import('./main.js?v=06');
   await game.start();
 } catch (error) {
   console.error('CyberCase gagal dimuat', error);
