@@ -15,15 +15,15 @@ export const rank = (lv) =>
   ['Kadet', 'Analis junior', 'Analis forensik', 'Investigator utama', 'Inspektur', 'Kepala unit'][
     lv - 1
   ] || 'Kepala unit ' + lv;
-export const notifyAwards = (s, prev, mix, toast) => {
+export const notifyAwards = (s, prev, mix, toast, delay = 600) => {
   if (!prev || s.user.id !== prev.user.id) return;
   const names = s.awards.filter((k) => !prev.awards.includes(k)).map((k) => badges[k][0]);
   if (s.progress.level > prev.progress.level) names.push(rank(s.progress.level));
   if (names.length)
     setTimeout(() => {
-      mix.cue('rank');
+      mix.cue('achievement');
       toast('Diraih • ' + names.join(' / '));
-    }, 600);
+    }, delay);
 };
 export function personnel(s) {
   const p = s.progress,

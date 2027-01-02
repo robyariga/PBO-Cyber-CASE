@@ -11,9 +11,9 @@ function game(score){
     cases:[100,100,score].map((bestScore,i)=>({order:i+1,title:`Kasus ${i+1}`,bestScore}))};
 }
 
-test('Six badges distinguish perfect score, completion and evidence coverage',()=>{
-  assert.deepEqual(badges(game(65)).map(b=>b[3]),[true,true,true,false,false,false]);
-  assert.deepEqual(badges(game(70)).map(b=>b[3]),[true,true,true,false,true,false]);
+test('Nine badges distinguish perfect score, completion and evidence coverage',()=>{
+  assert.deepEqual(badges(game(65)).map(b=>b[3]),[true,true,true,false,true,false,false,false,false]);
+  assert.deepEqual(badges(game(70)).map(b=>b[3]),[true,true,true,false,true,false,true,true,false]);
   const perfect=game(100);
   perfect.campaign.analyzed=9;
   assert.ok(badges(perfect).every(b=>b[3]));

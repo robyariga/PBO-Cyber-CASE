@@ -14,12 +14,18 @@ function emblem(id){
 }
 
 export function badges({campaign:c,cases,passScore=70}){
+  const lulus=cases.filter(m=>(m.bestScore??0)>=passScore).length;
+  const separuh=Math.ceil(cases.length/2);
+  const tinggi=cases.filter(m=>(m.bestScore??0)>=90).length;
   return [
     ['search','Langkah Pertama','Lulus kasus pertama.',(cases[0]?.bestScore??0)>=passScore],
     ['star','Analisis Sempurna','Raih 100 poin dalam satu kasus.',cases.some(m=>m.bestScore===100)],
+    ['search','Setengah Jalan',`Lulus ${separuh} kasus. ${Math.min(lulus,separuh)}/${separuh}`,separuh>0&&lulus>=separuh],
+    ['star','Tiga Bintang',`Raih minimal 90 poin di tiga kasus. ${Math.min(tinggi,3)}/3`,tinggi>=3],
     ['talk','Pewawancara Andal',`Tanya saksi utama di setiap kasus. ${c.interviews}/${cases.length}`,c.interviews===cases.length],
     ['file','Investigator Teliti',`Analisis semua bukti kasus. ${c.analyzed}/${c.evidenceCount}`,c.evidenceCount>0&&c.analyzed===c.evidenceCount],
     ['cup','Penuntas Misi','Lulus seluruh kasus.',c.complete],
+    ['crown','Performa Unggul',`Lulus seluruh kasus dengan rata-rata minimal 90.`,c.complete&&c.total>=cases.length*90],
     ['crown','Master Forensik',`Raih ${cases.length*100} poin dari seluruh kasus.`,c.complete&&c.total===cases.length*100]
   ];
 }

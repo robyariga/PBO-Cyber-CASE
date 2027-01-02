@@ -375,12 +375,17 @@ function setState(s, initial = false) {
   world.modules = new Set(
     ['logs', 'network', 'files'].filter((id) => local('shift-' + s.user.id + '-' + id) === 'yes')
   );
+  let delay = 600;
   if (state?.user.id === s.user.id) {
     const before = badges(state);
     const fresh = badges(s).filter((badge, i) => badge[3] && !before[i][3]);
-    if (fresh.length) toast('Lencana • ' + fresh.map((b) => b[1]).join(' / '));
+    if (fresh.length) {
+      toast('Lencana • ' + fresh.map((b) => b[1]).join(' / '));
+      delay = 3600;
+      mix.cue('achievement');
+    }
   }
-  notifyAwards(s, state, mix, toast);
+  notifyAwards(s, state, mix, toast, delay);
   state = s;
   document.body.dataset.case = String(s.cases.find((c) => c.id === s.active?.caseId)?.order || 1);
   $('boardBtn').disabled = !s.active;
