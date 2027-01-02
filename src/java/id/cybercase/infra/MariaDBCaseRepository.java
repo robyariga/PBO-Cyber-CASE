@@ -58,7 +58,8 @@ public final class MariaDBCaseRepository implements CaseRepository {
     for (JsonNode content : Json.read(resource("/database/seed.json"))) {
       defaults.put(content.path("id").asText(), content.toString());
     }
-    return query("SELECT id,content_json,SHA2(content_json,256) FROM cases ORDER BY sort_order",
+    // Urutan nol menyimpan progres Sesi Kedua, terpisah dari kasus dan XP kampanye.
+    return query("SELECT id,content_json,SHA2(content_json,256) FROM cases WHERE sort_order>0 ORDER BY sort_order",
         row -> ORIGINAL_CASES.contains(row.getString(3))
             ? defaults.getOrDefault(row.getString(1), row.getString(2))
             : row.getString(2));
@@ -178,7 +179,8 @@ public final class MariaDBCaseRepository implements CaseRepository {
     Map<String, Integer> scores = new LinkedHashMap<>();
     for (Map.Entry<String, Integer> entry :
         query(
-            "SELECT case_id,best_score FROM progress WHERE user_id=?",
+            "SELECT p.case_id,p.best_score FROM progress p JOIN cases c ON c.id=p.case_id"
+                + " WHERE p.user_id=? AND c.sort_order>0",
             row -> Map.entry(row.getString("case_id"), row.getInt("best_score")),
             userId)) {
       scores.put(entry.getKey(), entry.getValue());
