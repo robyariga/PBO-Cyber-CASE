@@ -28,15 +28,22 @@ public final class GameSession {
     this.reports = new ReportService(db, loader);
   }
 
-  // Urutan katalog menentukan prasyarat kasus, termasuk kasus dengan ID nonnumerik.
-  // PIC Fijar (F2). Prasyarat kasus berdasarkan urutan katalog.
+  /**
+   * PIC Fijar (F2). Menentukan ID kasus prasyarat berdasarkan posisi kasus pada katalog.
+   * Urutan katalog menentukan prasyarat kasus, termasuk kasus dengan ID nonnumerik.
+   */
   private String previous(CaseFile current) {
     var catalog = cases.list();
     int index = catalog.indexOf(current);
     return index <= 0 ? null : catalog.get(index - 1).getId();
   }
 
-  // PIC Fijar (F2). Progres, XP, level, dan skor terbaik pemain.
+  /**
+   * PIC Fijar (F2). Menghitung progres pemain: total XP, level, dan peta skor terbaik.
+   *
+   * <p>Setiap 1 poin skor terbaik bernilai 5 XP, dan level naik setiap kelipatan 500 XP
+   * (dimulai dari level 1).
+   */
   public PlayerProgress progress(Investigator u) {
     Map<String, Integer> best = db.findBestScores(u.getId());
     int totalScore = 0;
@@ -47,39 +54,40 @@ public final class GameSession {
     return new PlayerProgress(xp, 1 + xp / 500, best);
   }
 
-  // PIC Fijar (F2). State permainan: progres, katalog misi, posisi, dan riwayat.
+  /**
+   * PIC Fijar (F2). Menyusun snapshot lengkap state permainan untuk dikirim ke antarmuka web:
+   * progres XP/level, ringkasan kampanye, katalog misi (buka/kunci), posisi kantor,
+   * percobaan aktif, penghargaan, dan riwayat percobaan terakhir.
+   */
   public synchronized Map<String, Object> state(Investigator u) {
     PlayerProgress p = progress(u);
     CaseRepository.Position position = db.findPosition(u.getId());
-    // Skema lama membuat pemain di tengah meja log. Pulihkan tanpa menimpa riwayat.
+    // Skema lama membuat pemain di tengah meja log. Pulihkan ke titik spawn tanpa menimpa riwayat.
     if (!floor.canStand(position.getX(), position.getY())) {
       position = new CaseRepository.Position(floor.spawn().x(), floor.spawn().y());
     }
+
+    // Bangun daftar misi kampanye beserta status buka/kunci dan skor terbaik masing-masing.
     List<Object> missions = new ArrayList<>();
-    for (CaseFile c : cases.list())
+    for (CaseFile c : cases.list()) {
       missions.add(
           Map.of(
-              "id",
-              c.getId(),
-              "order",
-              c.getOrder(),
-              "title",
-              c.getTitle(),
-              "subtitle",
-              c.getSubtitle(),
-              "description",
-              c.getDescription(),
-              "unlocked",
-              p.isUnlocked(previous(c)),
-              "bestScore",
-              p.getBestScores().getOrDefault(c.getId(), 0)));
+              "id", c.getId(),
+              "order", c.getOrder(),
+              "title", c.getTitle(),
+              "subtitle", c.getSubtitle(),
+              "description", c.getDescription(),
+              "unlocked", p.isUnlocked(previous(c)),
+              "bestScore", p.getBestScores().getOrDefault(c.getId(), 0)));
+    }
+
     Map<String, Object> state = new LinkedHashMap<>();
     state.put("user", u);
     state.put("progress", p);
     state.put("campaign", CampaignSummary.from(cases.list(), p, db.campaignFacts(u.getId())));
     state.put("passScore", EvaluationResult.PASS);
     state.put("awards", db.awards(u.getId()));
-    state.put("maxXp", cases.list().size()*500);
+    state.put("maxXp", cases.list().size() * 500);
     state.put("position", position);
     state.put("cases", missions);
     state.put("active", db.findActiveRun(u.getId()).map(run -> runView(run, u)).orElse(null));
@@ -97,25 +105,30 @@ public final class GameSession {
     return state;
   }
 
-  // PIC Fijar (F2). Tampilan percobaan aktif untuk state().
+  /**
+   * PIC Fijar (F2). Menyusun tampilan detail percobaan aktif untuk dimasukkan ke {@link #state}.
+   * Mencakup daftar bukti beserta status analisisnya, temuan, catatan, papan investigasi,
+   * pilihan pertanyaan dialog yang terbuka bagi ketiga NPC, serta ringkasan kesaksian utama.
+   */
   private Map<String, Object> runView(Run run, Investigator u) {
     CaseFile c = cases.get(run.getCaseId());
     long id = run.getId();
+
+    // Kumpulkan ID bukti yang sudah dianalisis pada percobaan ini.
     List<Finding> findings = loader.load(run, u).getFindings();
     Set<String> seen = new HashSet<>();
     findings.forEach(f -> seen.add(f.getEvidenceId()));
+
     List<Object> evidence = new ArrayList<>();
-    for (Evidence e : c.getEvidences())
+    for (Evidence e : c.getEvidences()) {
       evidence.add(
           Map.of(
-              "id",
-              e.getId(),
-              "title",
-              e.getTitle(),
-              "station",
-              e.getStation(),
-              "analyzed",
-              seen.contains(e.getId())));
+              "id", e.getId(),
+              "title", e.getTitle(),
+              "station", e.getStation(),
+              "analyzed", seen.contains(e.getId())));
+    }
+
     Map<String, Object> view = new LinkedHashMap<>();
     view.put("id", id);
     view.put("caseId", c.getId());
@@ -127,29 +140,39 @@ public final class GameSession {
     view.put("findings", findings);
     view.put("notes", run.getNotes());
     view.put("interviewed", db.hasInterview(id, c.getNpc()));
-    CaseDesk desk=db.desk(id,u.getId());
-    view.put("desk",desk);
-    view.put("pins",desks.pins(run,desk));
-    var choices=new LinkedHashMap<String,Object>();
-    for(String npc:List.of("sari","raka","naya")) choices.put(npc,desks.options(run,desk,npc));
-    view.put("questions",choices);
-    view.put("actions",cases.answerKey(c.getId()).path("actions"));
-    String testimony = desk.turns.stream().filter(t -> t.npc().equals(c.getNpc()))
-        .map(t -> t.reply()).collect(java.util.stream.Collectors.joining("\n"));
+
+    // Muat buku kerja (desk), daftar simpul papan, serta pertanyaan dialog yang masih terbuka per NPC.
+    CaseDesk desk = db.desk(id, u.getId());
+    view.put("desk", desk);
+    view.put("pins", desks.pins(run, desk));
+    var choices = new LinkedHashMap<String, Object>();
+    for (String npc : List.of("sari", "raka", "naya")) {
+      choices.put(npc, desks.options(run, desk, npc));
+    }
+    view.put("questions", choices);
+    view.put("actions", cases.answerKey(c.getId()).path("actions"));
+
+    // Gabungkan jawaban NPC utama dari riwayat dialog; pakai npcDialog bawaan jika berasal dari /interview lama.
+    String testimony = desk.turns.stream()
+        .filter(t -> t.npc().equals(c.getNpc()))
+        .map(t -> t.reply())
+        .collect(java.util.stream.Collectors.joining("\n"));
     if (testimony.isEmpty() && db.hasInterview(id, c.getNpc())) testimony = c.getNpcDialog();
     view.put("testimony", testimony);
     return view;
   }
 
-  // PIC Fijar (F2). Pengelolaan percobaan aktif.
+  /** PIC Fijar (F2). Mengambil percobaan aktif milik investigator, atau menolak (409) jika belum memilih kasus. */
   private Run active(Investigator u) {
     return db.findActiveRun(u.getId())
         .orElseThrow(() -> new ApiException(409, "Terima kasus dari papan misi terlebih dahulu."));
   }
 
-  // Tab lama boleh tetap terbuka setelah pemain mengakhiri atau mengulang kasus.
-  // Jangan menerapkan catatan maupun hasil analisisnya pada percobaan yang baru.
-  // PIC Fijar (F2). Pengelolaan percobaan aktif; menolak tab lama yang sudah tidak berlaku.
+  /**
+   * PIC Fijar (F2). Pengelolaan percobaan aktif; menolak tab lama yang sudah tidak berlaku.
+   * Tab lama boleh tetap terbuka setelah pemain mengakhiri atau mengulang kasus—jangan
+   * menerapkan catatan maupun hasil analisisnya pada percobaan yang baru.
+   */
   private Run active(Investigator u, Long expectedRunId) {
     Run run = active(u);
     if (expectedRunId != null && run.getId() != expectedRunId)
@@ -157,11 +180,16 @@ public final class GameSession {
     return run;
   }
 
-  // PIC Fijar (F2). Memulai kasus baru setelah memeriksa prasyarat katalog.
+  /**
+   * PIC Fijar (F2). Memulai kasus baru setelah memeriksa prasyarat katalog.
+   *
+   * <p>Jika kasus yang sama sudah aktif, langsung kembalikan state (idempoten).
+   * Jika ada kasus lain yang masih aktif, tolak dengan status 409.
+   */
   public synchronized Map<String, Object> start(Investigator u, String caseId) {
     CaseFile c = cases.get(caseId);
     if (!progress(u).isUnlocked(previous(c)))
-      throw new ApiException(403, "Selesaikan kasus sebelumnya dengan skor minimal "+EvaluationResult.PASS+".");
+      throw new ApiException(403, "Selesaikan kasus sebelumnya dengan skor minimal " + EvaluationResult.PASS + ".");
     return db.transaction(
         () -> {
           Optional<Run> previous = db.findActiveRun(u.getId());
@@ -207,7 +235,12 @@ public final class GameSession {
     });
   }
 
-  // PIC Fijar (F2). Wawancara petugas pada kasus aktif.
+  /**
+   * PIC Fijar (F2). Wawancara langsung petugas pada kasus aktif (alur klasik /interview).
+   *
+   * <p>Jika pemain mendatangi petugas yang bukan narasumber utama kasus, kembalikan petunjuk
+   * lokasi petugas yang benar tanpa menyimpan wawancara.
+   */
   public synchronized Map<String, Object> interview(Investigator u, String npc) {
     Run run = active(u);
     CaseFile c = cases.get(run.getCaseId());
@@ -233,8 +266,8 @@ public final class GameSession {
       if(run.getId()!=runId) throw new ApiException(403,"Percobaan ini tidak aktif untuk akunmu.");
       CaseDesk desk=db.desk(runId,u.getId());
       if(desk.revision!=revision) throw new ApiException(409,"Ada perubahan di tab lain. Muat ulang untuk melanjutkan.");
-      // PIC Fijar (F2). Alur dialog: menyimpan pertanyaan dan jawaban petugas.
-      if(npc!=null) desks.ask(run,desk,npc,question);
+      // PIC Fijar (F2). Alur dialog (/talk): memvalidasi pertanyaan, mencatat jawaban NPC, dan menyimpan wawancara.
+      if (npc != null) desks.ask(run, desk, npc, question);
       // PIC Diertri (F5). Pengelolaan papan: posisi simpul dan hubungan antar-bukti.
       else desks.arrange(run,desk,points,links);
       desks.save(u,run,desk,false);
@@ -255,7 +288,10 @@ public final class GameSession {
     return state(u);
   }
 
-  // PIC Fijar (F2). Validasi dan penyimpanan posisi investigator di kantor.
+  /**
+   * PIC Fijar (F2). Memvalidasi posisi berdiri investigator terhadap peta kantor
+   * ({@link OfficeFloor#canStand}) sebelum menyimpannya ke database.
+   */
   public synchronized void position(Investigator u, double x, double y) {
     if (!floor.canStand(x, y))
       throw new ApiException(400, "Posisi harus berada di lantai kosong.");
@@ -286,11 +322,11 @@ public final class GameSession {
           inv.setVerdict(verdict, reason);
           // PIC Diertri (F5). Penilaian investigasi berdasarkan validasi dan jawaban.
           EvaluationResult result = evaluator.evaluate(inv, verdict, reason, citations, interviewed);
-          // PIC Fijar (F2). XP hanya dari kenaikan skor terbaik saat mengulang kasus.
+          // PIC Fijar (F2). Hitung tambahan XP hanya dari selisih kenaikan skor terbaik (x5)
+          // agar mengulang kasus yang sudah pernah diselesaikan tidak bisa dipakai farming XP.
           PlayerProgress before = progress(u);
           String caseId = inv.getCaseFile().getId();
           int best = before.getBestScores().getOrDefault(caseId, 0);
-          // Mengulang kasus hanya memberi XP dari kenaikan skor terbaik.
           int earned = Math.max(0, result.getScore() - best) * 5;
           result = result.withXpEarned(earned);
           // PIC Diertri (F5). Tindak lanjut dan transkrip hasil investigasi.
@@ -312,7 +348,10 @@ public final class GameSession {
   public synchronized String report(Investigator u, long id) {
     return reports.generate(u, id);
   }
-  // PIC Fijar (F2). Kelayakan sertifikat: semua kasus lulus.
+  /**
+   * PIC Fijar (F2). Memeriksa kelayakan sertifikat kampanye.
+   * Sertifikat hanya diberikan bila seluruh kasus kampanye telah lulus dan kode sertifikat terbentuk.
+   */
   public synchronized CampaignSummary certificate(Investigator u) {
     var summary = CampaignSummary.from(cases.list(), progress(u), db.campaignFacts(u.getId()));
     if (!summary.complete() || summary.certificate() == null)

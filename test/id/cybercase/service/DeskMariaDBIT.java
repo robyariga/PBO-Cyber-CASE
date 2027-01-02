@@ -62,7 +62,8 @@ public class DeskMariaDBIT {
     assertTrue(report.contains("sesi sama"));
     assertTrue(report.contains(db.desk(id,a.getId()).ending));
     assertTrue(report.contains(catalog.answerKey("case-1").path("resolution").asText()));
-    // PIC Fijar (F2). Pengulangan kasus: state baru dan XP hanya dari kenaikan skor terbaik.
+    // PIC Fijar (F2). Pengulangan kasus (replay): papan percobaan baru bersih,
+    // XP tambahan = 0 karena skor tidak naik, award tidak diduplikasi, dan kasus berikutnya terbuka.
     game.start(a,"case-1");
     long next=db.findActiveRun(a.getId()).orElseThrow().getId();
     assertTrue(db.desk(next,a.getId()).links.isEmpty());

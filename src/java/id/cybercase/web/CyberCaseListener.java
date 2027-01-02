@@ -17,12 +17,13 @@ public final class CyberCaseListener implements ServletContextListener {
     @Override
     public void contextInitialized(ServletContextEvent event) {
         ServletContext context = event.getServletContext();
-        // Muat berkas yang juga digunakan browser agar batas lantai selalu sama.
         // PIC Fijar (F2). Koordinator inisialisasi peta kantor dan GameSession.
+        // Muat /office.json yang sama dengan browser agar batas lantai & obstacle selalu sinkron.
         OfficeFloor floor;
         try (var data = context.getResourceAsStream("/office.json")) {
             if (data == null) throw new IOException("office.json tidak ditemukan");
             floor = Json.MAPPER.readValue(data, OfficeFloor.class);
+            // Validasi awal: pastikan titik spawn pemain benar-benar berada di area lantai yang sah.
             if (!floor.canStand(floor.spawn().x(), floor.spawn().y()))
                 throw new IOException("Titik awal berada di luar lantai");
         } catch (IOException e) {
@@ -36,7 +37,7 @@ public final class CyberCaseListener implements ServletContextListener {
             CaseService cases = new CaseService(repository);
             // PIC Roby (F1). Inisialisasi AuthService untuk autentikasi dan sesi.
             context.setAttribute("authService", new AuthService(repository));
-            // PIC Fijar (F2). Koordinator GameSession untuk alur permainan.
+            // PIC Fijar (F2). Koordinator GameSession untuk alur permainan (dibagikan ke seluruh servlet).
             context.setAttribute("gameSession", new GameSession(repository, cases, floor));
             context.setAttribute("caseRepository", repository);
             context.setAttribute("caseService", cases);

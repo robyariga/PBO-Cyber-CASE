@@ -78,7 +78,7 @@ public final class GameServlet extends HttpServlet {
     // PIC Roby (F1). Wajib investigator terautentikasi untuk seluruh endpoint berikut.
     Investigator investigator = requireInvestigator(request);
     switch (path) {
-      // PIC Fijar (F2). State permainan.
+      // PIC Fijar (F2). GET /api/state — mengembalikan snapshot progres, misi, posisi, dan kasus aktif.
       case "/state":
         json(response, 200, game.state(investigator));
         break;
@@ -152,7 +152,7 @@ public final class GameServlet extends HttpServlet {
         setCookie(request, response, "", 0);
         result = Map.of("ok", true);
         break;
-      // PIC Fijar (F2). Memulai kasus.
+      // PIC Fijar (F2). POST /api/start — memulai percobaan kasus baru sesuai prasyarat katalog.
       case "/start":
         result = game.start(investigator, field(data, "caseId", 40));
         break;
@@ -190,10 +190,16 @@ public final class GameServlet extends HttpServlet {
       case "/analyze":
         result = game.analyze(investigator, field(data, "evidenceId", 40), indicators(data), requestedRun(data));
         break;
-      // PIC Fijar (F2). Dialog wawancara petugas.
+      // PIC Fijar (F2). POST /api/talk — mengajukan pertanyaan dialog ke NPC dengan pengecekan revisi papan.
       case "/talk":
-        result=game.edit(investigator,data.path("runId").asLong(-1),data.path("revision").asInt(-1),
-            field(data,"npc",30),field(data,"question",40),null,null);
+        result = game.edit(
+            investigator,
+            data.path("runId").asLong(-1),
+            data.path("revision").asInt(-1),
+            field(data, "npc", 30),
+            field(data, "question", 40),
+            null,
+            null);
         break;
       // PIC Diertri (F5). Pengelolaan papan investigasi.
       case "/board":
@@ -215,7 +221,7 @@ public final class GameServlet extends HttpServlet {
         result=game.edit(investigator,data.path("runId").asLong(-1),data.path("revision").asInt(-1),
             null,null,positions,links);
         break;
-      // PIC Fijar (F2). Wawancara petugas.
+      // PIC Fijar (F2). POST /api/interview — wawancara langsung dengan NPC utama kasus aktif.
       case "/interview":
         result = game.interview(investigator, field(data, "npc", 30));
         break;
@@ -223,7 +229,7 @@ public final class GameServlet extends HttpServlet {
       case "/notes":
         result = game.notes(investigator, field(data, "notes", 4000), requestedRun(data));
         break;
-      // PIC Fijar (F2). Posisi investigator di kantor.
+      // PIC Fijar (F2). POST /api/position — validasi dan simpan koordinat (x, y) investigator di peta kantor.
       case "/position":
         if (!data.path("x").isNumber() || !data.path("y").isNumber()) {
           throw new ApiException(400, "Posisi tidak valid.");

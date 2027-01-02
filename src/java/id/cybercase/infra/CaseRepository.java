@@ -14,7 +14,7 @@ import java.util.Set;
  * PIC Edwardo (F6). Koordinator kontrak penyimpanan.
  */
 public interface CaseRepository {
-  // PIC Fijar (F2). Kontrak katalog kasus.
+  // PIC Fijar (F2). Kontrak katalog kasus (baca daftar/satuan, simpan, dan hapus JSON kasus).
   List<String> listCaseContents();
 
   Optional<String> findCaseContent(String caseId);
@@ -36,15 +36,15 @@ public interface CaseRepository {
 
   void deleteSession(String tokenHash);
 
-  // PIC Fijar (F2). Kontrak posisi investigator.
+  // PIC Fijar (F2). Kontrak posisi (x, y) investigator pada peta kantor.
   Position findPosition(long userId);
 
   void savePosition(long userId, double x, double y);
 
-  // PIC Fijar (F2). Kontrak skor terbaik pemain.
+  // PIC Fijar (F2). Kontrak skor terbaik pemain per kasus kampanye.
   Map<String, Integer> findBestScores(long userId);
 
-  // PIC Fijar (F2). Kontrak percobaan aktif.
+  // PIC Fijar (F2). Kontrak percobaan investigasi yang sedang berjalan (status ACTIVE).
   Optional<Run> findActiveRun(long userId);
 
   // PIC Edwardo (F6). Kontrak riwayat percobaan yang sudah selesai.
@@ -77,7 +77,7 @@ public interface CaseRepository {
 
   // PIC Diertri (F5). Kontrak papan investigasi.
   id.cybercase.domain.CaseDesk desk(long runId, long userId);
-  // PIC Fijar (F2). Kontrak penghargaan investigator.
+  // PIC Fijar (F2). Kontrak daftar penghargaan (award) yang pernah diraih investigator.
   Set<String> awards(long userId);
   // PIC Diertri (F5). Menyimpan papan investigasi.
   void saveDesk(long runId, long userId, id.cybercase.domain.CaseDesk desk);
@@ -86,7 +86,7 @@ public interface CaseRepository {
   void closeRun(
       long runId, Verdict verdict, String reason, EvaluationResult result, Set<String> citations);
 
-  // PIC Fijar (F2). Kontrak skor terbaik.
+  // PIC Fijar (F2). Kontrak penyimpanan skor terbaik (hanya naik jika skor baru lebih tinggi).
   void saveBestScore(long userId, String caseId, int score);
 
   // PIC Edwardo (F6). Kontrak laporan investigasi.

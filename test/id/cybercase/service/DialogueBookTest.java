@@ -5,7 +5,11 @@ import id.cybercase.infra.Json;
 import java.util.*;
 import org.junit.Test;
 
-/** PIC Fijar (F2). Pengujian naskah dialog per kasus, petugas, dan pertanyaan. */
+/**
+ * PIC Fijar (F2). Pengujian kelengkapan naskah dialog (/database/dialogue.json).
+ * Memastikan setiap kombinasi kasus x 3 petugas x seluruh pertanyaan (open, follow, dispute,
+ * dan setiap bukti) memiliki prompt berakhiran '?' serta jawaban tidak kosong yang unik.
+ */
 public class DialogueBookTest {
   @Test public void allCasesHaveDistinctAnswersForEachPersonAndPieceOfEvidence() throws Exception {
     try (var input = DialogueBookTest.class.getResourceAsStream("/database/seed.json")) {

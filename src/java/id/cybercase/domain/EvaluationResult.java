@@ -23,7 +23,12 @@ public final class EvaluationResult {
     this.breakdown = List.copyOf(breakdown);
   }
 
-  // PIC Fijar (F2). Mengganti XP hasil evaluasi dengan XP yang benar-benar diperoleh.
+  /**
+   * PIC Fijar (F2). Mengganti XP hasil evaluasi dengan XP yang benar-benar diperoleh.
+   *
+   * <p>Digunakan saat pemain mengulang kasus agar hanya selisih kenaikan skor terbaik
+   * yang dikonversi menjadi tambahan XP tanpa mengubah objek hasil evaluasi asli.
+   */
   public EvaluationResult withXpEarned(int earned) {
     return new EvaluationResult(correctVerdict, earned, feedback, breakdown);
   }

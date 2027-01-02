@@ -9,19 +9,19 @@ import java.util.*;
 public final class CaseDesk {
   public record Point(int x, int y) {}
   public record Link(String from, String to, String kind, boolean cite) {}
-  // PIC Fijar (F2). Dialog investigator dengan petugas.
+  /** PIC Fijar (F2). Satu giliran dialog: NPC tujuan, ID pertanyaan, teks pertanyaan, dan jawaban. */
   public record Turn(String npc, String question, String prompt, String reply) {}
   public record Pin(String type, String label) {}
 
   public Map<String, Point> positions = new LinkedHashMap<>();
   public List<Link> links = new ArrayList<>();
   public List<Turn> turns = new ArrayList<>();
-  // PIC Fijar (F2). Penghargaan yang dikumpulkan investigator.
+  // PIC Fijar (F2). Penghargaan (award) yang diraih pada percobaan ini: "link", "crew", atau "report".
   public Set<String> awards = new LinkedHashSet<>();
   public String ending = "";
   public int revision;
 
-  // PIC Fijar (F2). Mengetahui apakah dialog tertentu sudah ditanyakan.
+  /** PIC Fijar (F2). Mengecek apakah pertanyaan tertentu sudah pernah diajukan ke petugas tersebut. */
   public boolean asked(String npc, String question) {
     return turns.stream().anyMatch(t -> t.npc().equals(npc) && t.question().equals(question));
   }

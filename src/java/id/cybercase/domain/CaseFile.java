@@ -4,7 +4,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
-/** PIC Fijar (F2). Berkas kasus beserta daftar bukti dan urutan katalog. */
+/**
+ * PIC Fijar (F2). Berkas kasus beserta daftar bukti dan urutan katalog.
+ *
+ * <p>Objek ini bersifat immutable (tidak dapat diubah setelah dibuat) agar data skenario
+ * tetap aman saat dibagikan ke seluruh sesi pemain.
+ */
 public final class CaseFile {
   private final String id;
   private final int order;
@@ -16,6 +21,11 @@ public final class CaseFile {
   private final String npcDialog;
   private final List<Evidence> evidences;
 
+  /**
+   * Membangun satu berkas kasus lengkap beserta validasi keunikan ID bukti.
+   *
+   * @throws IllegalArgumentException jika terdapat dua bukti dengan ID sama dalam satu kasus.
+   */
   public CaseFile(
       String id,
       int order,
@@ -34,7 +44,10 @@ public final class CaseFile {
     this.briefing = briefing;
     this.npc = npc;
     this.npcDialog = npcDialog;
+    // Salin secara defensif agar daftar bukti tidak bisa dimodifikasi dari luar kelas.
     this.evidences = List.copyOf(evidences);
+
+    // Pastikan setiap ID bukti unik dalam satu kasus agar rujukan & penilaian akurat.
     var ids = new HashSet<String>();
     for (Evidence item : this.evidences) {
       if (!ids.add(item.getId())) {
@@ -86,6 +99,7 @@ public final class CaseFile {
     return new CaseFile(id, order, title, subtitle, description, briefing, npc, npcDialog, updated);
   }
 
+  /** Mencari satu bukti pada kasus ini berdasarkan ID-nya. */
   public Evidence evidence(String id) {
     for (Evidence evidence : evidences) {
       if (evidence.getId().equals(id)) {

@@ -56,52 +56,86 @@ final class DeskService {
     return false;
   }
 
-  // PIC Fijar (F2). Dialog: pilihan pertanyaan yang tersedia untuk petugas.
-  Map<String,String> options(Run run,CaseDesk desk,String npc) {
-    if(!CREW.containsKey(npc)) throw new IllegalArgumentException("Petugas tidak dikenal.");
-    Map<String,String> choices=new LinkedHashMap<>();
+  /**
+   * PIC Fijar (F2). Dialog: menyusun daftar pertanyaan yang saat ini terbuka untuk seorang petugas.
+   *
+   * <p>Alur pembukaan pertanyaan bersifat bertahap:
+   * <ol>
+   *   <li>Pertanyaan pembuka ({@code open}) wajib ditanyakan lebih dulu.</li>
+   *   <li>Setelah itu terbuka pertanyaan lanjutan ({@code follow}), pertanyaan khusus untuk
+   *       setiap bukti yang sudah dianalisis, dan pertanyaan pembanding ({@code dispute}) jika
+   *       minimal 2 bukti sudah dianalisis atau sudah ada hubungan {@code bertentangan} di papan.</li>
+   * </ol>
+   * Teks pertanyaan kemudian diganti dengan naskah spesifik dari {@link DialogueBook} bila tersedia.
+   */
+  Map<String, String> options(Run run, CaseDesk desk, String npc) {
+    if (!CREW.containsKey(npc)) throw new IllegalArgumentException("Petugas tidak dikenal.");
+    Map<String, String> choices = new LinkedHashMap<>();
     String caseId = run.getCaseId();
+
     if (!desk.asked(npc, "open")) {
       choices.put("open", "Apa yang Anda ketahui tentang kasus ini?");
     } else {
-      if (!desk.asked(npc, "follow")) choices.put("follow", "Apa yang sebaiknya saya cek?");
+      if (!desk.asked(npc, "follow")) {
+        choices.put("follow", "Apa yang sebaiknya saya cek?");
+      }
+      // Buka pertanyaan per bukti hanya untuk bukti yang sudah dianalisis & belum ditanyakan.
       var found = db.listFindings(run.getId()).stream().map(Finding::getEvidenceId).toList();
       for (Evidence e : cases.get(caseId).getEvidences()) {
-        if (found.contains(e.getId()) && !desk.asked(npc, e.getId()))
+        if (found.contains(e.getId()) && !desk.asked(npc, e.getId())) {
           choices.put(e.getId(), "Bagaimana dengan " + e.getTitle() + "?");
+        }
       }
+      // Pertanyaan pembanding (dispute) terbuka setelah ada >= 2 temuan atau hubungan bertentangan.
       if ((found.size() >= 2 || desk.links.stream().anyMatch(l -> l.kind().equals("bertentangan")))
-          && !desk.asked(npc, "dispute"))
+          && !desk.asked(npc, "dispute")) {
         choices.put("dispute", "Apakah ada kemungkinan lain?");
+      }
     }
+
+    // Ambil teks pertanyaan dari naskah DialogueBook; gunakan teks default jika tidak ditemukan.
     choices.replaceAll((id, fallback) ->
         DialogueBook.line(caseId, npc, id).path("prompt").asText(fallback));
     return choices;
   }
 
-  // PIC Fijar (F2). Dialog: mencatat pertanyaan dan jawaban petugas.
-  Turn ask(Run run,CaseDesk desk,String npc,String question) {
-    var prompt=options(run,desk,npc).get(question);
-    if(prompt==null) throw new ApiException(409,"Pertanyaan sudah tercatat atau bukti belum tersedia.");
-    CaseFile c=cases.get(run.getCaseId());
+  /**
+   * PIC Fijar (F2). Dialog: memvalidasi pertanyaan, mengambil jawaban petugas dari {@link DialogueBook},
+   * lalu mencatat giliran dialog pada buku kerja dan tabel wawancara.
+   */
+  Turn ask(Run run, CaseDesk desk, String npc, String question) {
+    var prompt = options(run, desk, npc).get(question);
+    if (prompt == null) {
+      throw new ApiException(409, "Pertanyaan sudah tercatat atau bukti belum tersedia.");
+    }
+    CaseFile c = cases.get(run.getCaseId());
     String fallback = question.equals("open") && npc.equals(c.getNpc())
-        ? c.getNpcDialog() : "Saya belum bisa memastikannya. Coba periksa sumber asli di jurnal.";
+        ? c.getNpcDialog()
+        : "Saya belum bisa memastikannya. Coba periksa sumber asli di jurnal.";
     String reply = DialogueBook.line(c.getId(), npc, question).path("reply").asText(fallback);
-    Turn turn=new Turn(npc,question,prompt,reply);
+    Turn turn = new Turn(npc, question, prompt, reply);
     desk.turns.add(turn);
-    db.saveInterview(run.getId(),npc);
+    db.saveInterview(run.getId(), npc);
     return turn;
   }
 
-  // PIC Fijar (F2). Dialog dan penghargaan: menyimpan buku kerja serta memberi award.
-  void save(Investigator u,Run run,CaseDesk desk,boolean full) {
-    Set<String> owned=db.awards(u.getId());
-    if(!desk.links.isEmpty()&&!owned.contains("link")) desk.awards.add("link");
-    if(CREW.keySet().stream().allMatch(n->desk.asked(n,"open"))&&!owned.contains("crew"))
+  /**
+   * PIC Fijar (F2). Dialog dan penghargaan: mengecek syarat 3 penghargaan ("link", "crew", "report")
+   * yang belum pernah dimiliki pemain, menaikkan nomor revisi papan (optimistic locking),
+   * lalu menyimpan buku kerja ke database.
+   */
+  void save(Investigator u, Run run, CaseDesk desk, boolean full) {
+    Set<String> owned = db.awards(u.getId());
+    // "link": pertama kali menghubungkan bukti di papan investigasi.
+    if (!desk.links.isEmpty() && !owned.contains("link")) desk.awards.add("link");
+    // "crew": berhasil mewawancarai ketiga petugas (Sari, Naya, Raka) dalam satu kasus.
+    if (CREW.keySet().stream().allMatch(n -> desk.asked(n, "open")) && !owned.contains("crew")) {
       desk.awards.add("crew");
-    if(full&&!owned.contains("report")) desk.awards.add("report");
+    }
+    // "report": merujuk seluruh bukti kasus saat mengirim keputusan akhir.
+    if (full && !owned.contains("report")) desk.awards.add("report");
     desk.revision++;
-    db.saveDesk(run.getId(),u.getId(),desk);
+    db.saveDesk(run.getId(), u.getId(), desk);
   }
 
   // PIC Diertri (F5). Evaluasi tindak lanjut, simpulan akhir, dan transkrip untuk lampiran laporan.

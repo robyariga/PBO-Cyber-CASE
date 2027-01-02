@@ -8,7 +8,7 @@ import java.io.IOException;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
-/** PIC Fijar (F2). Pengujian peta kantor dan batas posisi berdiri. */
+/** PIC Fijar (F2). Pengujian peta kantor (web/office.json) dan batas posisi berdiri investigator. */
 public class OfficeFloorTest {
   private static OfficeFloor floor;
 
@@ -17,6 +17,7 @@ public class OfficeFloorTest {
     floor = Json.MAPPER.readValue(new File("web/office.json"), OfficeFloor.class);
   }
 
+  // Memastikan titik spawn dan tepi meja/lorong diizinkan, sedangkan masuk 0.01 px ke obstacle ditolak.
   @Test
   public void officeAndDeskEdges() {
     assertTrue(floor.canStand(floor.spawn().x(), floor.spawn().y()));
@@ -33,6 +34,7 @@ public class OfficeFloorTest {
     assertFalse(floor.canStand(180, 370));
   }
 
+  // Memastikan titik tengah setiap obstacle, area luar dinding, serta nilai NaN/Infinity selalu ditolak.
   @Test
   public void furnitureAndWalls() {
     for (var box : floor.obstacles().values()) {

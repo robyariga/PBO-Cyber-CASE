@@ -51,7 +51,8 @@ public class DeskTest {
     assertFalse(DeskService.sessionInBoth("adalah dugaan","adalah dugaan"));
   }
 
-  // PIC Fijar (F2). Urutan katalog menentukan prasyarat kasus.
+  // PIC Fijar (F2). Memastikan aturan buka/kunci kasus bekerja berdasarkan ID katalog
+  // (null = kasus pertama terbuka, skor >= 70 terbuka, skor < 70 atau belum dimainkan terkunci).
   @Test public void predecessorUsesCatalogId() {
     var p=new PlayerProgress(425,1,Map.of("arsip",85,"case-1",65));
     assertTrue(p.isUnlocked(null));

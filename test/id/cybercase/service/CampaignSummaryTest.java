@@ -48,7 +48,8 @@ public class CampaignSummaryTest {
         List.of(210,239,240,269,270,299,300).stream().map(n -> CampaignSummary.grade(n, 3)).toList());
   }
 
-  // PIC Fijar (F2). Sertifikat pertama bertahan saat mengulang; render PDF oleh PIC Edwardo (F6).
+  // PIC Fijar (F2). Memastikan jumlah wawancara/bukti unik dihitung sekali dan nomor/tanggal
+  // sertifikat pertama (CC-000003) tetap bertahan meski kasus diulang berkali-kali; render PDF oleh PIC Edwardo (F6).
   @Test
   public void completedRunsCountOnceAndFirstCertificateSurvivesRetries() throws IOException {
     List<CampaignFact> facts = new ArrayList<>();
@@ -71,7 +72,8 @@ public class CampaignSummaryTest {
     assertEquals("%PDF-",new String(pdf,0,5,StandardCharsets.US_ASCII));
   }
 
-  // PIC Fijar (F2). Bukti aktif dihitung tanpa memberi kredit evaluasi atau latihan.
+  // PIC Fijar (F2). Memastikan bukti pada percobaan aktif tetap dihitung ke progres analisis,
+  // namun percobaan yang belum selesai maupun data latihan (practice-1) tidak memberi kredit evaluasi.
   @Test
   public void activeEvidenceCountsWithoutAwardingEvaluationOrPracticeCredit() {
     var fact = new CampaignFact(12,"case-1",0,null,"auth-log","raka",0,0,false);

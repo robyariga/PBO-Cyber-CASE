@@ -27,8 +27,8 @@ import java.util.Set;
 public final class MariaDBCaseRepository implements CaseRepository {
   private final ThreadLocal<Connection> currentTransaction = new ThreadLocal<>();
 
-  // Konten bawaan sebelum panduan evaluasi. Jangan timpa skenario yang sudah disunting.
-  // PIC Fijar (F2). Penanda konten katalog bawaan.
+  // PIC Fijar (F2). Hash SHA-256 naskah bawaan lama sebelum panduan evaluasi.
+  // Dipakai agar kasus bawaan lama otomatis memakai seed.json terbaru tanpa menimpa suntingan pengguna.
   private static final Set<String> ORIGINAL_CASES = Set.of(
       "7f12dfdc61172ef8761a11f82452d859404f7ede89e37406573e71601f61a2fb",
       "74915dcc99642a013788d6af20eed985d080f82936942fcb7ad248d6fd69807c",
@@ -40,7 +40,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
       "f70f3a146b0c6b41277bc04190cecafafebdc73420487e89b8590cf5efeace40",
       "3f498da14fe4a5a2c2f99e3887f9f024c8fd57e62097e20f9c877e1a199ee4ab");
 
-  // PIC Fijar (F2). Seed katalog kasus bawaan.
+  // PIC Fijar (F2). Memasukkan katalog kasus bawaan dari /database/seed.json secara idempoten.
   public void seedCases() {
     transaction(() -> {
       for (JsonNode content : Json.read(resource("/database/seed.json"))) {
@@ -190,7 +190,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
-  // PIC Fijar (F2). Query skor terbaik per kasus.
+  // PIC Fijar (F2). Query skor terbaik per kasus kampanye (sort_order > 0, mengecualikan Sesi Kedua).
   public Map<String, Integer> findBestScores(long userId) {
     Map<String, Integer> scores = new LinkedHashMap<>();
     for (Map.Entry<String, Integer> entry :
@@ -365,7 +365,7 @@ public final class MariaDBCaseRepository implements CaseRepository {
   }
 
   @Override
-  // PIC Fijar (F2). Menyimpan skor terbaik kasus.
+  // PIC Fijar (F2). Menyimpan skor terbaik kasus; GREATEST menjaga skor lama tidak turun saat replay.
   public void saveBestScore(long userId, String caseId, int score) {
     update(
         "INSERT INTO progress(user_id,case_id,best_score) VALUES(?,?,?)"
